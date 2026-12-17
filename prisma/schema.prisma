@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Admins ----------
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum AdminStatus {
+  ACTIVE
+  DISABLED
+}
+
+model Admin {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String
+  passwordHash String
+  role         AdminRole   @default(ADMIN)
+  status       AdminStatus @default(ACTIVE)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  invitationsSent   AdminInvitation[]
+  notifications     Notification[]
+  reviewedResponses SurveyResponse[]
+
+  @@index([status])
+}
+
+model AdminInvitation {
+  id          String    @id @default(cuid())
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime? // null = unused; doubles as the "used" flag
+  role        AdminRole @default(ADMIN) // role the invitee gets on joining
+  invitedById String? // kept as history; cleared if the inviter is deleted
+  invitedBy   Admin?    @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+}
+
+enum NotificationType {
+  NEW_RESPONSE
+  INVITATION_ACCEPTED
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  recipient   Admin            @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type        NotificationType
+  message     String
+  readAt      DateTime? // null = unread
+  createdAt   DateTime         @default(now())
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+// ---------- Surveys ----------
+
+// The types listed in brief 4.6. SECTION_HEADING and TERMS take no answer of their own
+// (TERMS shows Survey.termsText and stores the "I agree" checkbox).
+enum FieldType {
+  SHORT_TEXT
+  LONG_TEXT
+  NUMBER
+  EMAIL
+  PHONE
+  URL
+  SELECT
+  RADIO
+  MULTI_SELECT
+  TIME
+  DAY_OF_WEEK
+  IMAGE
+  SECTION_HEADING
+  TERMS
+}
+
+model Survey {
+  id             String    @id @default(cuid())
+  title          String
+  intro          String?
+  closingMessage String?
+  termsText      String?
+  isPublished    Boolean   @default(false)
+  archivedAt     DateTime? // "delete" = archive; hard delete would orphan responses and live resources
+  cardMapping    Json? // { cardSlot: fieldKey }, e.g. { "title": "org_name", "image": "logo" }
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  fields    SurveyField[]
+  versions  SurveyVersion[]
+  responses SurveyResponse[]
+}
+
+// Frozen copy of the fields at publish time. Responses render against this, never the live fields.
+model SurveyVersion {
+  id          String   @id @default(cuid())
+  surveyId    String
+  survey      Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  version     Int
+  fields      Json // SurveyField[] with options, as they were when published
+  publishedAt DateTime @default(now())
+
+  responses SurveyResponse[]
+
+  @@unique([surveyId, version])
+}
+
+model SurveyField {
+  id          String    @id @default(cuid())
+  surveyId    String
+  survey      Survey    @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  key         String // stable across edits; answers are stored by this key
+  label       String
+  helperText  String?
+  placeholder String?
+  type        FieldType
+  required    Boolean   @default(false)
+  order       Int
+  validation  Json? // e.g. { "min": 1, "max": 500, "pattern": "..." }
+  allowOther  Boolean   @default(false)
+  allowNa     Boolean   @default(false)
+
+  options FieldOption[]
+
+  @@unique([surveyId, key])
+  @@index([surveyId, order])
+}
+
+model FieldOption {
+  id      String      @id @default(cuid())
+  fieldId String
+  field   SurveyField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  label   String
+  value   String
+  order   Int
+
+  @@unique([fieldId, value])
+  @@index([fieldId, order])
+}
+
+enum ResponseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model SurveyResponse {
+  id         String         @id @default(cuid())
+  surveyId   String
+  survey     Survey         @relation(fields: [surveyId], references: [id])
+  versionId  String
+  version    SurveyVersion  @relation(fields: [versionId], references: [id])
+  answers    Json // { [fieldKey]: value }
+  status     ResponseStatus @default(PENDING)
+  reviewerId String?
+  reviewer   Admin?         @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewedAt DateTime?
+  reviewNote String?
+  imagePath  String? // storage key of the uploaded image
+  createdAt  DateTime       @default(now())
+
+  resource Resource?
+
+  @@index([status, createdAt])
+  @@index([reviewedAt])
+  @@index([surveyId])
+  @@index([versionId])
+}
+
+// ---------- Directory ----------
+
+model Category {
+  id        String             @id @default(cuid())
+  name      String             @unique
+  resources ResourceCategory[]
+}
+
+model Resource {
+  id               String         @id @default(cuid())
+  isActive         Boolean        @default(true)
+  name             String
+  searchText       String // lowercased name + description + address, kept in sync on write
+  latitude         Float?
+  longitude        Float?
+  displayData      Json // card fields resolved through the survey's cardMapping
+  // Required: "Read more" renders from this response's answers + version.
+  sourceResponseId String         @unique
+  sourceResponse   SurveyResponse @relation(fields: [sourceResponseId], references: [id], onDelete: Restrict)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  categories ResourceCategory[]
+
+  @@index([isActive, createdAt])
+  @@index([name])
+  @@index([latitude, longitude])
+  // needs pg_trgm (created in the init migration) so ILIKE '%term%' can use the index
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
+}
+
+model ResourceCategory {
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, categoryId])
+  @@index([categoryId])
+}
+
+// ---------- Analytics ----------
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  name      String
+  category  String?
+  visitorId String? // anonymous id, only if we track ourselves
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
+  @@index([createdAt])
+}

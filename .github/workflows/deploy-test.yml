@@ -1,0 +1,33 @@
+name: Deploy test
+
+on:
+  push:
+    branches: [test]
+
+concurrency: deploy-test
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+      - name: Migrate database
+        run: npx prisma migrate deploy
+        env:
+          # public URL: Actions runs outside Railway's private network
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+      - name: Deploy to Railway
+        run: npx --yes @railway/cli up --ci --service "${{ vars.RAILWAY_SERVICE }}" --environment test
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TEST_TOKEN }}
