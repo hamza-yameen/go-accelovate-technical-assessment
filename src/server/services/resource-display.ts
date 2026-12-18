@@ -1,10 +1,36 @@
-import type { Answers, CardMapping, DisplayData, SnapshotField } from "@/types/survey";
+import type {
+  Answer,
+  Answers,
+  CardMapping,
+  DisplayData,
+  FormField,
+  SnapshotField,
+} from "@/types/survey";
 
 // No "server-only" import: the seed script runs this outside Next.js.
 
 function formatTime(value: string): string {
   const [h, m] = value.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+// One answer as readable text: option labels instead of values, "Other" text, N/A, 12-hour times.
+export function answerLabels(
+  field: Pick<FormField, "type" | "options">,
+  answer: Answer | undefined,
+): string[] {
+  if (!answer) return [];
+  if (answer.na) return ["N/A"];
+  if (answer.value === true) return ["Agreed"];
+  const values = Array.isArray(answer.value) ? answer.value : [answer.value];
+  const out = values
+    .filter((v): v is string => typeof v === "string" && v.trim() !== "")
+    .map((v) => {
+      if (field.type === "TIME") return formatTime(v);
+      return field.options.find((o) => o.value === v)?.label ?? v;
+    });
+  if (answer.other) out.push(answer.other);
+  return out;
 }
 
 // Turns approved answers into the Resource columns the directory reads.
@@ -15,31 +41,19 @@ export function buildResourceFields(
 ) {
   const byKey = new Map(fields.map((f) => [f.key, f]));
 
-  const labels = (key: string): string[] => {
-    const answer = answers[key];
-    const field = byKey.get(key);
-    if (!answer || !field) return [];
-    if (answer.na) return ["N/A"];
-    const values = Array.isArray(answer.value) ? answer.value : [answer.value];
-    const out = values
-      .filter((v): v is string => typeof v === "string" && v.trim() !== "")
-      .map((v) => {
-        if (field.type === "TIME") return formatTime(v);
-        return field.options.find((o) => o.value === v)?.label ?? v;
-      });
-    if (answer.other) out.push(answer.other);
-    return out;
+  const labels = (key?: string): string[] => {
+    const field = key ? byKey.get(key) : undefined;
+    return field ? answerLabels(field, answers[field.key]) : [];
   };
-  const text = (key: string, sep = ", ") => labels(key).join(sep) || null;
-  const join = (keys: string[], sep: string) =>
+  const text = (key?: string, sep = ", ") => labels(key).join(sep) || null;
+  const join = (keys: (string | undefined)[] = [], sep: string) =>
     keys
       .map((k) => text(k))
       .filter(Boolean)
       .join(sep) || null;
 
-  const { startDay, endDay, startTime, endTime } = mapping.hours;
-  const days = join([startDay, endDay], " – ");
-  const times = join([startTime, endTime], " – ");
+  const days = join([mapping.hoursStartDay, mapping.hoursEndDay], " – ");
+  const times = join([mapping.hoursStartTime, mapping.hoursEndTime], " – ");
 
   const displayData: DisplayData = {
     title: text(mapping.title) ?? text(mapping.subtitle) ?? "Untitled",

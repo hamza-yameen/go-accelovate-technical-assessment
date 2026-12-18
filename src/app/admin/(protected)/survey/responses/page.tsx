@@ -1,0 +1,172 @@
+import { InboxIcon } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
+import { LoadingState } from "@/components/common/loading-state";
+import { PageHeader } from "@/components/common/page-header";
+import { Pagination } from "@/components/common/pagination";
+import { StatusBadge } from "@/components/responses/status-badge";
+import { SurveyTabs } from "@/components/survey-builder/survey-tabs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { ResponseStatus } from "@/generated/prisma/enums";
+import { responseName } from "@/lib/card-mapping";
+import { requireAdmin } from "@/server/auth/session";
+import { prisma } from "@/server/db/prisma-client";
+import type { Answers, CardMapping } from "@/types/survey";
+
+export const metadata = { title: "Responses · Admin" };
+
+const PAGE_SIZE = 10;
+
+export default function ResponsesPage({ searchParams }: PageProps<"/admin/survey/responses">) {
+  return (
+    <div className="space-y-6">
+      <SurveyTabs active="/admin/survey/responses" />
+      <PageHeader
+        title="Responses"
+        description="Review what people submitted. Approving a response publishes it as a resource."
+      />
+      <Suspense fallback={<LoadingState />}>
+        <Responses searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function Responses({
+  searchParams,
+}: Pick<PageProps<"/admin/survey/responses">, "searchParams">) {
+  await requireAdmin("reviewResponses");
+
+  const params = await searchParams;
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const status = Object.values(ResponseStatus).find((s) => s === params.status);
+  const page = Math.max(1, Math.floor(Number(params.page)) || 1);
+
+  // Search looks through the text of every answer. Prisma can't search inside JSON,
+  // so this one filter is raw SQL; % and _ are escaped so they match literally.
+  // shortcut: loads all matching ids; fine for thousands of responses, move to a
+  // full-text index if it grows far beyond that.
+  const matchingIds = q
+    ? (
+        await prisma.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "SurveyResponse"
+          WHERE answers::text ILIKE ${`%${q.replace(/[\\%_]/g, "\\$&")}%`}`
+      ).map((r) => r.id)
+    : undefined;
+
+  const where = {
+    ...(status && { status }),
+    ...(matchingIds && { id: { in: matchingIds } }),
+  };
+  const [total, responses] = await Promise.all([
+    prisma.surveyResponse.count({ where }),
+    prisma.surveyResponse.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: {
+        id: true,
+        status: true,
+        answers: true,
+        createdAt: true,
+        reviewedAt: true,
+        survey: { select: { title: true, cardMapping: true } },
+        reviewer: { select: { name: true } },
+      },
+    }),
+  ]);
+
+  return (
+    <div className="space-y-4">
+      <form className="flex flex-wrap items-end gap-3" role="search">
+        <div className="min-w-0 flex-1 space-y-2 sm:max-w-sm">
+          <Label htmlFor="q">Search answers</Label>
+          <Input
+            id="q"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder="Name, city, phone…"
+            className="h-11 md:h-9"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="status">Status</Label>
+          <NativeSelect id="status" name="status" defaultValue={status ?? ""}>
+            <NativeSelectOption value="">All</NativeSelectOption>
+            <NativeSelectOption value="PENDING">Pending</NativeSelectOption>
+            <NativeSelectOption value="APPROVED">Approved</NativeSelectOption>
+            <NativeSelectOption value="REJECTED">Rejected</NativeSelectOption>
+          </NativeSelect>
+        </div>
+        <Button type="submit" variant="outline" className="min-h-11 md:min-h-9">
+          Apply
+        </Button>
+      </form>
+
+      <DataTable
+        caption="Survey responses"
+        rows={responses}
+        getRowKey={(r) => r.id}
+        empty={
+          <EmptyState
+            icon={InboxIcon}
+            title={q || status ? "No responses match" : "No responses yet"}
+            description={
+              q || status
+                ? "Try a different search or status."
+                : "Responses appear here when people submit a published survey."
+            }
+          />
+        }
+        columns={[
+          {
+            header: "Response",
+            className: "min-w-48",
+            cell: (r) => (
+              <div className="space-y-1">
+                <Link
+                  href={`/admin/survey/responses/${r.id}`}
+                  className="font-medium hover:underline"
+                >
+                  {responseName(r.answers as Answers, (r.survey.cardMapping ?? {}) as CardMapping)}
+                </Link>
+                <p className="text-xs text-muted-foreground">{r.survey.title}</p>
+              </div>
+            ),
+          },
+          { header: "Status", cell: (r) => <StatusBadge status={r.status} /> },
+          { header: "Submitted", cell: (r) => r.createdAt.toLocaleDateString() },
+          {
+            header: "Reviewed",
+            cell: (r) =>
+              r.reviewedAt ? (
+                <span className="text-sm">
+                  {r.reviewer?.name ?? "Deleted admin"}
+                  <span className="block text-xs text-muted-foreground">
+                    {r.reviewedAt.toLocaleDateString()}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-muted-foreground">Not yet</span>
+              ),
+          },
+        ]}
+      />
+
+      <Pagination
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        pathname="/admin/survey/responses"
+        searchParams={params}
+      />
+    </div>
+  );
+}

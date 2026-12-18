@@ -1,11 +1,14 @@
 import "server-only";
 import { forbidden, redirect } from "next/navigation";
+import { connection } from "next/server";
 import { cache } from "react";
 import { hasPermission, type Permission } from "@/config/roles";
 import { prisma } from "@/server/db/prisma-client";
 import { auth } from "./auth";
 
 export const getCurrentAdmin = cache(async () => {
+  // Wait for the real request first. Otherwise prerendering trips over Auth.js's random bytes.
+  await connection();
   const session = await auth();
   if (!session?.user?.id) return null;
 

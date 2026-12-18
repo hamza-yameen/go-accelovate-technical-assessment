@@ -1,11 +1,21 @@
+import { Suspense } from "react";
 import { UsersIcon } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadingState } from "@/components/common/loading-state";
 import { PageHeader } from "@/components/common/page-header";
 import { requireAdmin } from "@/server/auth/session";
 
 export const metadata = { title: "Admins · Admin" };
 
-export default async function AdminsPage() {
+export default function AdminsPage() {
+  return (
+    <Suspense fallback={<LoadingState />}>
+      <Admins />
+    </Suspense>
+  );
+}
+
+async function Admins() {
   await requireAdmin("manageAdmins");
   return (
     <div className="space-y-6">

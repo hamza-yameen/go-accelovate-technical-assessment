@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResourceFields } from "@/server/services/resource-display";
+import { answerLabels, buildResourceFields } from "@/server/services/resource-display";
 import { cardMapping, surveyFields } from "../prisma/seed/data/survey";
 
 describe("buildResourceFields", () => {
@@ -29,5 +29,15 @@ describe("buildResourceFields", () => {
     expect(displayData.image).toBeNull();
     expect(searchText).toContain("primary care");
     expect(searchText).toContain("baltimore");
+  });
+
+  it("formats single answers for the response detail page", () => {
+    const field = (key: string) => surveyFields.find((f) => f.key === key)!;
+    expect(answerLabels(field("state"), { value: "MD" })).toEqual(["Maryland"]);
+    expect(answerLabels(field("hoursEndTime"), { value: "17:05" })).toEqual(["5:05 PM"]);
+    expect(answerLabels(field("specialty"), { value: [], other: "Travel" })).toEqual(["Travel"]);
+    expect(answerLabels(field("website"), { na: true })).toEqual(["N/A"]);
+    expect(answerLabels(field("terms"), { value: true })).toEqual(["Agreed"]);
+    expect(answerLabels(field("city"), undefined)).toEqual([]);
   });
 });
