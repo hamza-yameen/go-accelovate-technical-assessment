@@ -11,7 +11,6 @@ export type SubmitResult = { ok?: true; error?: string; fieldErrors?: Record<str
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
-// Public: anyone can call this, so everything from the browser is checked again here.
 export async function submitResponse(surveyId: string, formData: FormData): Promise<SubmitResult> {
   // Honeypot: a hidden field people never see but bots fill in. Act normal, store nothing.
   if (formData.get("homepage")) return { ok: true };
@@ -52,7 +51,7 @@ export async function submitResponse(surveyId: string, formData: FormData): Prom
   }
 
   const answers = parsed.data;
-  let imagePath: string | null = null; // null = the card uses the default image
+  let imagePath: string | null = null;
   if (imageField && file) {
     const saved = await saveImage(file);
     if ("error" in saved) {
@@ -67,7 +66,7 @@ export async function submitResponse(surveyId: string, formData: FormData): Prom
       data: { surveyId: String(surveyId), versionId: version.id, answers, imagePath },
     });
   } catch (error) {
-    if (imagePath) await deleteImage(imagePath); // don't leave an orphan file behind
+    if (imagePath) await deleteImage(imagePath);
     throw error;
   }
   return { ok: true };

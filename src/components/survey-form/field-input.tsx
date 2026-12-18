@@ -45,6 +45,7 @@ export function FieldInput({
   onFile,
   onBlur,
   error,
+  currentImage,
 }: {
   field: FormField;
   id: string;
@@ -54,6 +55,7 @@ export function FieldInput({
   onFile: (file: File | null) => void;
   onBlur: () => void;
   error?: string;
+  currentImage?: string | null;
 }) {
   const { type, label, helperText, required } = field;
 
@@ -132,15 +134,31 @@ export function FieldInput({
           />
         </div>
       ) : type === "IMAGE" ? (
-        <Input
-          id={id}
-          type="file"
-          accept={IMAGE_TYPES.join(",")}
-          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-          aria-describedby={describedBy}
-          aria-invalid={Boolean(error) || undefined}
-          className="h-11"
-        />
+        <>
+          {currentImage && (
+            <p className="text-sm text-muted-foreground">
+              Current image:{" "}
+              <a
+                href={`/api/files/${currentImage}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4"
+              >
+                view
+              </a>
+              . Choose a file only to replace it.
+            </p>
+          )}
+          <Input
+            id={id}
+            type="file"
+            accept={IMAGE_TYPES.join(",")}
+            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
+            aria-describedby={describedBy}
+            aria-invalid={Boolean(error) || undefined}
+            className="h-11"
+          />
+        </>
       ) : (
         <TextControl {...props} />
       )}

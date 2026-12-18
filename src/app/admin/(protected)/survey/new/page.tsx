@@ -13,7 +13,6 @@ export default function NewSurveyPage() {
   );
 }
 
-// Starts empty and stores nothing; the survey is created on the first Save.
 async function NewSurvey() {
   await requireAdmin("manageSurveys");
   return (

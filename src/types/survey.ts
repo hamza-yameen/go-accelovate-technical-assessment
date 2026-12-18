@@ -30,6 +30,7 @@ export type CardMapping = {
   hoursEndDay?: string;
   hoursStartTime?: string;
   hoursEndTime?: string;
+  timeZone?: string; // with the hours, decides "Open now" / "Closed"
   ageRange?: string;
   waitTime?: string;
   image?: string;

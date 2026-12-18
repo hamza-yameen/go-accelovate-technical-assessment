@@ -1,13 +1,8 @@
 import "server-only";
 
 const BASE_URL = process.env.GEOCODER_URL || "https://nominatim.openstreetmap.org";
-// Nominatim's usage policy requires an identifying User-Agent.
 const USER_AGENT = process.env.GEOCODER_USER_AGENT || "resource-directory/1.0";
 
-// Address -> coordinates with OpenStreetMap Nominatim. Returns null when the address can't be
-// found or the service is down or slow; the caller decides what that means.
-// shortcut: one request per approval and no cache; fine for manual approvals (Nominatim allows
-// 1 request/second). Switch to a paid geocoder or a queue for bulk imports.
 export async function geocode(address: string) {
   try {
     const url = new URL("/search", BASE_URL);
@@ -17,7 +12,8 @@ export async function geocode(address: string) {
 
     const response = await fetch(url, {
       headers: { "User-Agent": USER_AGENT },
-      signal: AbortSignal.timeout(5000),
+      // Nominatim often takes 2–4 s and sometimes more, so 5 s was too tight.
+      signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) {
       // 403 usually means the User-Agent has no real contact (see .env.example).

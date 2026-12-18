@@ -319,6 +319,7 @@ export const cardMapping: CardMapping = {
   hoursEndDay: "hoursEndDay",
   hoursStartTime: "hoursStartTime",
   hoursEndTime: "hoursEndTime",
+  timeZone: "timeZone",
   ageRange: "ageRange",
   waitTime: "averageWait",
   image: "image",

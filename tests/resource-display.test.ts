@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { answerLabels, buildResourceFields } from "@/server/services/resource-display";
+import {
+  answerLabels,
+  buildResourceFields,
+  responseTitle,
+} from "@/server/services/resource-display";
 import { cardMapping, surveyFields } from "../prisma/seed/data/survey";
 
 describe("buildResourceFields", () => {
@@ -23,6 +27,12 @@ describe("buildResourceFields", () => {
     expect(name).toBe("Harbor Clinic");
     expect(displayData.categories).toEqual(["Primary Care", "Urgent Care"]);
     expect(displayData.description).toBe("Cardiology (Heart), Travel Medicine");
+    expect(
+      buildResourceFields(surveyFields, cardMapping, {
+        specialty: { value: ["cardiology-heart"] },
+        additionalInfo: { na: true },
+      }).displayData.description,
+    ).toBe("Cardiology (Heart)");
     expect(displayData.address).toBe("1 Pier Rd, Baltimore, Maryland, 21202");
     expect(displayData.website).toBe("N/A");
     expect(displayData.hours).toBe("Monday – Friday, 8:30 AM – 5:00 PM");
@@ -39,5 +49,16 @@ describe("buildResourceFields", () => {
     expect(answerLabels(field("website"), { na: true })).toEqual(["N/A"]);
     expect(answerLabels(field("terms"), { value: true })).toEqual(["Agreed"]);
     expect(answerLabels(field("city"), undefined)).toEqual([]);
+  });
+
+  it("names a response so an admin can recognise it", () => {
+    // The card title answer when the survey maps one.
+    expect(
+      responseTitle(surveyFields, { practiceName: { value: "Harbor Clinic" } }, cardMapping),
+    ).toBe("Harbor Clinic");
+    // No title mapping: the first answered question, using the option label.
+    expect(responseTitle(surveyFields, { state: { value: "MD" } }, {})).toBe("Maryland");
+    // Nothing answered.
+    expect(responseTitle(surveyFields, {}, {})).toBe("Untitled response");
   });
 });

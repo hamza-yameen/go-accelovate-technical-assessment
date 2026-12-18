@@ -17,9 +17,9 @@ export default function PublicSurveyPage({ params }: PageProps<"/survey/[id]">) 
   );
 }
 
-// Shows the latest published version, never the draft fields the admin is still editing.
 async function PublishedSurvey({ params }: Pick<PageProps<"/survey/[id]">, "params">) {
   const { id } = await params;
+
   const survey = await prisma.survey.findFirst({
     where: { id, isPublished: true, archivedAt: null },
     select: {
@@ -30,6 +30,7 @@ async function PublishedSurvey({ params }: Pick<PageProps<"/survey/[id]">, "para
       versions: { orderBy: { version: "desc" }, take: 1, select: { fields: true } },
     },
   });
+
   const version = survey?.versions[0];
 
   if (!survey || !version) {

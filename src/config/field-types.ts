@@ -51,6 +51,7 @@ export const DISPLAY_ROLES: { value: DisplayRole; label: string; many?: boolean 
   { value: "hoursEndDay", label: "Hours: end day" },
   { value: "hoursStartTime", label: "Hours: start time" },
   { value: "hoursEndTime", label: "Hours: end time" },
+  { value: "timeZone", label: "Hours: time zone" },
   { value: "ageRange", label: "Age range" },
   { value: "waitTime", label: "Average wait" },
   { value: "image", label: "Image" },

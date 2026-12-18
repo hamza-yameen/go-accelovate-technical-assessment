@@ -93,11 +93,11 @@ export function SurveyEditor({
   version,
   hasUnpublishedChanges = false,
 }: {
-  id: string | null; // null = a new survey that isn't saved yet
+  id: string | null;
   initialDraft: Draft;
   isPublished: boolean;
   version: number | null;
-  hasUnpublishedChanges?: boolean; // saved fields differ from the live version
+  hasUnpublishedChanges?: boolean;
 }) {
   const [draft, setDraft] = useState(initialDraft);
   const [dirty, setDirty] = useState(false);
@@ -109,15 +109,9 @@ export function SurveyEditor({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  // While there are unsaved changes, stop the admin from leaving by accident.
   useEffect(() => {
     if (!dirty) return;
-
-    // Closing or reloading the tab: browsers only allow their own generic prompt here.
     const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-
-    // Any link inside the app (sidebar, back link...): ask with our own dialog instead.
-    // Runs in the capture phase, so it sees the click before Next's <Link> navigates.
     const onClick = (e: MouseEvent) => {
       const link = (e.target as Element).closest("a[href]") as HTMLAnchorElement | null;
       if (!link || link.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -188,7 +182,6 @@ export function SurveyEditor({
     setOpenUid(field.uid);
   };
 
-  // Sends only what the server needs; it validates everything again.
   const toInput = () => ({
     ...draft,
     fields: fields.map((f) => ({
@@ -218,8 +211,6 @@ export function SurveyEditor({
     setDirty(false);
   };
 
-  // Nothing reaches the database until the admin presses a button.
-  // Returns the survey id, or null if saving failed (the error is already shown).
   const saveDraft = async () => {
     if (id && !dirty) return id;
     const saved = await saveSurvey(id, toInput());
@@ -231,7 +222,6 @@ export function SurveyEditor({
     return saved.id;
   };
 
-  // A new survey gets its id on the first save, so move to its own edit page.
   const openSaved = (surveyId: string) => {
     if (!id) router.replace(`/admin/survey/${surveyId}`);
   };

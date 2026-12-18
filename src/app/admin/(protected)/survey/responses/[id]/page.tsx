@@ -6,10 +6,9 @@ import { Suspense } from "react";
 import { LoadingState } from "@/components/common/loading-state";
 import { ReviewPanel } from "@/components/responses/review-panel";
 import { StatusBadge } from "@/components/responses/status-badge";
-import { responseName } from "@/lib/card-mapping";
 import { requireAdmin } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma-client";
-import { answerLabels } from "@/server/services/resource-display";
+import { answerLabels, responseTitle } from "@/server/services/resource-display";
 import type { Answers, CardMapping, FormField } from "@/types/survey";
 
 export const metadata = { title: "Response · Admin" };
@@ -63,7 +62,7 @@ async function ResponseDetail({
           <ArrowLeftIcon className="size-4" aria-hidden /> All responses
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight text-balance">
-          {responseName(answers, (response.survey.cardMapping ?? {}) as CardMapping)}
+          {responseTitle(fields, answers, (response.survey.cardMapping ?? {}) as CardMapping)}
         </h1>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <StatusBadge status={response.status} />

@@ -3,15 +3,13 @@
 import { CircleCheckIcon } from "lucide-react";
 import { useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { submitResponse } from "@/server/surveys/submit";
+import { submitResponse, type SubmitResult } from "@/server/surveys/submit";
 import type { Answer, Answers, FormField } from "@/types/survey";
 import { answerError, answersSchema, fieldErrors, imageError } from "@/validators/answers";
 import { FieldInput } from "./field-input";
 
 export type { FormField };
 
-// Renders a survey from its field definitions. Without a surveyId it is the builder's preview:
-// it checks the answers but never sends them.
 export function SurveyForm({
   surveyId,
   title,
@@ -21,6 +19,9 @@ export function SurveyForm({
   fields,
   idPrefix = "field",
   titleAs = "h1",
+  initialAnswers = {},
+  currentImage = null,
+  onSave,
 }: {
   surveyId?: string;
   title: string;
@@ -30,10 +31,14 @@ export function SurveyForm({
   fields: FormField[];
   idPrefix?: string;
   titleAs?: "h1" | "h2";
+  initialAnswers?: Partial<Answers>;
+  currentImage?: string | null;
+  onSave?: (data: FormData) => Promise<SubmitResult>;
 }) {
-  const [answers, setAnswers] = useState<Partial<Answers>>({});
+  const [answers, setAnswers] = useState<Partial<Answers>>(initialAnswers);
   const [image, setImage] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
   // Fields checked at least once. From then on they are re-checked on every change.
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<{ error?: string; ok?: string }>({});
@@ -42,9 +47,10 @@ export function SurveyForm({
   const Title = titleAs;
   const imageField = fields.find((f) => f.type === "IMAGE");
 
-  // The same rules the server runs, for one field.
-  const errorFor = (field: FormField, answer: Answer | undefined, file = image) =>
-    (field.type === "IMAGE" ? imageError(field, file) : answerError(field, answer)) ?? "";
+  const errorFor = (field: FormField, answer: Answer | undefined, file = image) => {
+    if (field.type !== "IMAGE") return answerError(field, answer) ?? "";
+    return (file || !currentImage ? imageError(field, file) : null) ?? "";
+  };
 
   const setAnswer = (field: FormField, answer: Answer | undefined) => {
     setAnswers((prev) => ({ ...prev, [field.key]: answer }));
@@ -68,15 +74,15 @@ export function SurveyForm({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    // Same checks the server runs, so most mistakes are caught without a round trip.
     const result = answersSchema(fields).safeParse(answers);
     const next = result.success ? {} : fieldErrors(result.error);
-    const fileError = imageField && imageError(imageField, image);
+    const fileError = imageField && errorFor(imageField, undefined);
     if (imageField && fileError) next[imageField.key] = fileError;
     if (Object.keys(next).length > 0)
       return showErrors(next, "Please fix the answers marked below.");
 
-    if (!surveyId) return setNotice({ ok: "Preview: all answers are valid. Nothing was sent." });
+    const send = onSave ?? (surveyId ? (d: FormData) => submitResponse(surveyId, d) : null);
+    if (!send) return setNotice({ ok: "Preview: all answers are valid. Nothing was sent." });
 
     const data = new FormData();
     data.set("answers", JSON.stringify(answers));
@@ -85,8 +91,10 @@ export function SurveyForm({
 
     startTransition(async () => {
       try {
-        const response = await submitResponse(surveyId, data);
-        if (response.ok) {
+        const response = await send(data);
+        if (response.ok && onSave) {
+          setNotice({ ok: "Changes saved. The card on the home page is updated." });
+        } else if (response.ok) {
           setDone(true);
           window.scrollTo({ top: 0 });
         } else {
@@ -148,6 +156,7 @@ export function SurveyForm({
           }}
           onBlur={() => checkField(field)}
           error={errors[field.key]}
+          currentImage={currentImage}
         />
       ))}
 
@@ -161,7 +170,7 @@ export function SurveyForm({
       </div>
 
       <Button type="submit" disabled={pending} className="h-11 w-full sm:w-auto">
-        {pending ? "Sending…" : "Submit"}
+        {pending ? (onSave ? "Saving…" : "Sending…") : onSave ? "Save changes" : "Submit"}
       </Button>
     </form>
   );

@@ -33,7 +33,27 @@ export function answerLabels(
   return out;
 }
 
-// Turns approved answers into the Resource columns the directory reads.
+// A short name for a response in the admin: the card title answer, then the subtitle,
+// then the first question that was answered. Uses labels, not raw option values.
+export function responseTitle(
+  fields: Pick<FormField, "key" | "type" | "options">[],
+  answers: Answers,
+  mapping: CardMapping,
+) {
+  const questions = fields.filter(
+    (f) => f.type !== "SECTION_HEADING" && f.type !== "TERMS" && f.type !== "IMAGE",
+  );
+  const keys = [mapping.title, mapping.subtitle, ...questions.map((f) => f.key)];
+
+  for (const key of keys) {
+    const field = fields.find((f) => f.key === key);
+    if (!field) continue;
+    const text = answerLabels(field, answers[field.key]).join(", ");
+    if (text && text !== "N/A") return text.length > 80 ? `${text.slice(0, 80)}…` : text;
+  }
+  return "Untitled response";
+}
+
 export function buildResourceFields(
   fields: SnapshotField[],
   mapping: CardMapping,
@@ -45,14 +65,18 @@ export function buildResourceFields(
     const field = key ? byKey.get(key) : undefined;
     return field ? answerLabels(field, answers[field.key]) : [];
   };
+
   const text = (key?: string, sep = ", ") => labels(key).join(sep) || null;
+
   const join = (keys: (string | undefined)[] = [], sep: string) =>
     keys
       .map((k) => text(k))
-      .filter(Boolean)
+      .filter((part) => part && part !== "N/A")
       .join(sep) || null;
 
+
   const days = join([mapping.hoursStartDay, mapping.hoursEndDay], " – ");
+
   const times = join([mapping.hoursStartTime, mapping.hoursEndTime], " – ");
 
   const displayData: DisplayData = {
@@ -69,7 +93,6 @@ export function buildResourceFields(
     image: text(mapping.image),
   };
 
-  // Brief 4.1: search covers name, category and address.
   const searchText = [
     displayData.title,
     displayData.subtitle,
@@ -81,4 +104,11 @@ export function buildResourceFields(
     .toLowerCase();
 
   return { name: displayData.title, searchText, displayData };
+}
+
+
+export function categoryLinks(names: string[]) {
+  return names.map((name) => ({
+    category: { connectOrCreate: { where: { name }, create: { name } } },
+  }));
 }

@@ -15,14 +15,15 @@ npm run dev
 
 ## Scripts
 
-| Script                                 | What it does                                 |
-| -------------------------------------- | -------------------------------------------- |
-| `dev` / `build` / `start`              | Next.js                                      |
-| `lint` / `typecheck` / `test`          | ESLint, `tsc` (after `next typegen`), Vitest |
-| `db:up`                                | Start Postgres from `docker-compose.yml`     |
-| `db:migrate` / `db:deploy` / `db:seed` | Prisma migrate dev / migrate deploy / seed   |
-| `db:setup`                             | Migrate deploy, then seed (one-command demo) |
-| `db:reset`                             | Drop, re-apply all migrations, then seed     |
+| Script                                 | What it does                                        |
+| -------------------------------------- | --------------------------------------------------- |
+| `dev` / `build` / `start`              | Next.js                                             |
+| `lint` / `typecheck` / `test`          | ESLint, `tsc` (after `next typegen`), Vitest        |
+| `db:up`                                | Start Postgres from `docker-compose.yml`            |
+| `db:migrate` / `db:deploy` / `db:seed` | Prisma migrate dev / migrate deploy / seed          |
+| `db:setup`                             | Migrate deploy, then seed (one-command demo)        |
+| `db:rebuild-resources`                 | Rebuild every resource's card text from its answers |
+| `db:reset`                             | Drop, re-apply all migrations, then seed            |
 
 Commit messages follow Conventional Commits: checked locally by a husky `commit-msg` hook (installed by `npm install`) and again in CI.
 
@@ -112,7 +113,25 @@ Every other role holds one field. Section headings and the terms field can't hav
 
 Double approval is blocked twice over: only one request can flip a response out of `PENDING` (the other sees zero rows updated and gets "already reviewed"), and `Resource.sourceResponseId` is unique.
 
-**Geocoding.** Addresses become coordinates at approval time with OpenStreetMap Nominatim (`src/server/geocoding/geocode.ts`, free, no key; set `GEOCODER_USER_AGENT` to a real contact, because Nominatim answers 403 to placeholders). One request per approval fits Nominatim's 1 request/second policy. **If geocoding fails** (address not found, service down, or slower than 5 seconds), the response is still approved and the resource is stored with no coordinates. It is marked "No distance" in the admin, still appears on the home page and in search and category filters, but is left out of distance sorting and shows no distance. Failures are logged with their HTTP status.
+**Public home page.** `/` lists active resources, 10 per page. Search (name, categories, address), the category filter, the sort and the visitor's location all live in the URL and run on the server in `listResources` (`src/server/directory/resources.ts`). Prisma finds the matching active resources (id, name and coordinates only); the code sorts them (daily hash, name or distance, always ending with the id), slices out the requested page, and Prisma then loads the full data for those 10. So paging always applies to the final, filtered order. Prisma can't order by a hash or by a per-visitor distance, which is why the sort runs in code; reading the light list of matches is fine up to a few thousand resources, and past that the ordering would move back into SQL. The page and the public API share that function, and every query in it filters on `isActive: true`, so an inactive resource is never returned by any public page or API.
+
+- **Daily random order (the default).** Each resource's position for the day is the md5 hash of its id plus a seed, where the seed is today's date in the directory's time zone (`DIRECTORY_TIME_ZONE`, default `America/New_York`) plus an optional `DAILY_SEED_SALT`. Results are ordered by that hash, then by id. Because the hash depends only on the id and the date, every request that day gets exactly the same order, so `LIMIT/OFFSET` paging never shows a resource twice or skips one. At midnight the seed changes and so does the whole order, so the same card isn't always first. No state is stored: the order is recomputed from the date. Within a day, the order only shifts if a resource is added, removed or inactivated. Tested by paging through every result and comparing with tomorrow's seed.
+- **Sort** also offers Name A–Z and Z–A. Every order ends with the id, so ties can't break paging either.
+- **My location.** The browser's geolocation is sent to the server as `lat`/`lng` in the URL, rounded to 3 decimals (about 100 m), enough to sort by distance without putting an exact position in the URL. The server computes each distance (Haversine, below) and sorts Nearest first or Farthest first. If permission is denied, unavailable or slow, the page says so and everything else keeps working.
+- **Cards and list view.** Each result shows its name, categories, short description, address, phone, website, hours, open or closed now, ages served, average wait, distance (with a location) and image (a default image when none was uploaded). The Cards/List choice is kept in a `directory-view` cookie, so the server renders the right layout on the next visit with no flash.
+- **Open now / Closed** is computed on each request from the hours (start and end day, start and end time) and the practice's **time zone** answer, mapped with the "Hours: time zone" display role. Day ranges may wrap (Friday to Monday) and hours may run past midnight. When the hours are missing or invalid, no status is shown.
+- **Read more** opens a side drawer that loads `GET /api/public/resources/:id`: every answer, grouped under the survey's own section headings, from the version the practice answered. Fields an admin adds later appear without a code change. Empty and N/A answers both show as "Not provided", here and on the cards. The terms checkbox is left out.
+- **Public API:** `GET /api/public/resources?q=&category=&sort=daily|az|za|near|far&lat=&lng=&page=` returns `{ items, total, page, pageSize }`; invalid parameters fall back to defaults. `GET /api/public/resources/:id` returns the Read more data, or 404 for unknown and inactive resources. Neither is cached.
+- **Analytics:** choosing a category fires `category_selected` through `src/lib/analytics.ts`. It does nothing until PostHog is added.
+- **Rebuilding card text.** Card text is stored on each resource when it's approved or edited. After changing how it is built, run `npm run db:rebuild-resources` to rebuild every resource from its stored answers.
+
+**Managing resources.** `/admin/resources` lists every resource, 10 per page, with search (name, categories and address, through the lowercased `searchText` column and its trigram index), a category filter and an active/inactive filter. Each row can be edited, inactivated or activated, or deleted after a confirmation.
+
+- **Edit** (`/admin/resources/[id]`) shows the same form people filled in, drawn from the response's own survey version and pre-filled with its answers, with the same validation on both sides. Saving writes the answers back to the source response and rebuilds the card (`displayData`, `name`, `searchText`, categories) from them, so the card and "Read more" always agree. The location is looked up again only if the address changed or the last lookup failed. A new image replaces the old one, and the old file is deleted.
+- **Inactivate** hides a resource from the home page but keeps it in the admin. **Delete** removes the resource; the approved response stays as the record of what was submitted.
+- **Changes show up on the home page at once.** Every change (approve, edit, activate, inactivate, delete) calls `invalidateResources()` in `src/server/resources/cache.ts`, which expires the `resources` cache tag with `updateTag` and revalidates `/`. Home page queries that use `"use cache"` must tag themselves with `cacheTag(RESOURCES_TAG)`; then the next request after a change reads fresh data instead of a cached copy.
+
+**Geocoding.** Addresses become coordinates at approval time with OpenStreetMap Nominatim (`src/server/geocoding/geocode.ts`, free, no key; set `GEOCODER_USER_AGENT` to a real contact, because Nominatim answers 403 to placeholders). One request per approval fits Nominatim's 1 request/second policy. **If geocoding fails** (address not found, service down, or slower than 5 seconds), the response is still approved and the resource is stored with no coordinates. It is marked "No distance" in the admin, still appears on the home page and in search and category filters, and is listed after all resources that have a distance (in both Nearest and Farthest order) without showing one. Failures are logged with their HTTP status.
 
 **Distance (Haversine).** Distance between the visitor (`lat1, lon1`) and a resource (`lat2, lon2`) is the great-circle distance on a sphere with the Earth's mean radius R = 3,958.8 miles:
 
@@ -121,7 +140,7 @@ a = sin²((lat2 − lat1) / 2) + cos(lat1) · cos(lat2) · sin²((lon2 − lon1)
 d = 2 · R · asin(√a)
 ```
 
-with angles in radians. It is accurate to about 0.5% (the Earth is not a perfect sphere), which is plenty for "nearest clinic". It runs in SQL on the server, so sorting and paging by distance happen in the database, and resources without coordinates are skipped.
+with angles in radians. It is accurate to about 0.5% (the Earth is not a perfect sphere), which is plenty for "nearest clinic". It runs on the server (`distanceMiles` in `src/lib/directory.ts`), before paging, so sorting by distance covers every result, not just one page. Resources without coordinates sort last.
 
 **Invitations.** An invitation carries the `role` the invitee gets on joining. Deleting the inviting admin keeps the invitation and clears `invitedById`.
 

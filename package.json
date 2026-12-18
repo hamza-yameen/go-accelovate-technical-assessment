@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "prepare": "husky || true",
     "db:reset": "prisma migrate reset && prisma db seed",
-    "db:setup": "prisma migrate deploy && prisma db seed"
+    "db:setup": "prisma migrate deploy && prisma db seed",
+    "db:rebuild-resources": "tsx prisma/rebuild-resources.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

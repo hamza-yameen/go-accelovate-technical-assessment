@@ -1,4 +1,4 @@
-import type { Answers, CardMapping, DisplayRole } from "@/types/survey";
+import type { CardMapping, DisplayRole } from "@/types/survey";
 
 // The builder edits a role per field; the database keeps one mapping per survey.
 
@@ -17,13 +17,4 @@ export function mappingFromFields(fields: { key: string; displayRole?: DisplayRo
     else mapping[role] = key;
   }
   return mapping;
-}
-
-// A short name for a response in lists: the answer behind the card title, or its fallback.
-export function responseName(answers: Answers, mapping: CardMapping) {
-  for (const key of [mapping.title, mapping.subtitle]) {
-    const value = key ? answers[key]?.value : undefined;
-    if (typeof value === "string" && value.trim()) return value;
-  }
-  return "Untitled response";
 }

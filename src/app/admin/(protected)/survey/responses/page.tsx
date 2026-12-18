@@ -12,11 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import type { Prisma } from "@/generated/prisma/client";
 import { ResponseStatus } from "@/generated/prisma/enums";
-import { responseName } from "@/lib/card-mapping";
 import { requireAdmin } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma-client";
-import type { Answers, CardMapping } from "@/types/survey";
+import { responseTitle } from "@/server/services/resource-display";
+import type { Answers, CardMapping, FormField } from "@/types/survey";
 
 export const metadata = { title: "Responses · Admin" };
 
@@ -47,22 +48,19 @@ async function Responses({
   const status = Object.values(ResponseStatus).find((s) => s === params.status);
   const page = Math.max(1, Math.floor(Number(params.page)) || 1);
 
-  // Search looks through the text of every answer. Prisma can't search inside JSON,
-  // so this one filter is raw SQL; % and _ are escaped so they match literally.
-  // shortcut: loads all matching ids; fine for thousands of responses, move to a
-  // full-text index if it grows far beyond that.
-  const matchingIds = q
-    ? (
-        await prisma.$queryRaw<{ id: string }[]>`
-          SELECT id FROM "SurveyResponse"
-          WHERE answers::text ILIKE ${`%${q.replace(/[\\%_]/g, "\\$&")}%`}`
-      ).map((r) => r.id)
-    : undefined;
+  const where: Prisma.SurveyResponseWhereInput = {};
+  if (status) where.status = status;
 
-  const where = {
-    ...(status && { status }),
-    ...(matchingIds && { id: { in: matchingIds } }),
-  };
+  if (q) {
+    const text = q.toLowerCase();
+    const all = await prisma.surveyResponse.findMany({
+      where,
+      select: { id: true, answers: true },
+    });
+    const matches = all.filter((r) => JSON.stringify(r.answers).toLowerCase().includes(text));
+    where.id = { in: matches.map((r) => r.id) };
+  }
+
   const [total, responses] = await Promise.all([
     prisma.surveyResponse.count({ where }),
     prisma.surveyResponse.findMany({
@@ -77,6 +75,7 @@ async function Responses({
         createdAt: true,
         reviewedAt: true,
         survey: { select: { title: true, cardMapping: true } },
+        version: { select: { fields: true } },
         reviewer: { select: { name: true } },
       },
     }),
@@ -135,7 +134,11 @@ async function Responses({
                   href={`/admin/survey/responses/${r.id}`}
                   className="font-medium hover:underline"
                 >
-                  {responseName(r.answers as Answers, (r.survey.cardMapping ?? {}) as CardMapping)}
+                  {responseTitle(
+                    r.version.fields as FormField[],
+                    r.answers as Answers,
+                    (r.survey.cardMapping ?? {}) as CardMapping,
+                  )}
                 </Link>
                 <p className="text-xs text-muted-foreground">{r.survey.title}</p>
               </div>
