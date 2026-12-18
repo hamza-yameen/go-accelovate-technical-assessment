@@ -47,7 +47,7 @@ Enforced by ESLint as errors, so CI fails on any of them:
 | Prisma                              | Typed DB access and migrations.                                                                                                                                                                                                                          |
 | Vitest                              | Test runner: fast, native ESM + TypeScript, Jest-compatible API, no Babel setup.                                                                                                                                                                         |
 | `@node-rs/argon2`                   | Admin password hashing. Argon2id is the OWASP-recommended algorithm; this package ships prebuilt binaries, so no `node-gyp` build on CI or Railway.                                                                                                      |
-| Auth.js (planned)                   | Admin sessions; the `/api/auth/[...nextauth]` route and proxy cookie check already assume it.                                                                                                                                                            |
+| Auth.js (NextAuth v5)               | Admin sign-in with email and password (Credentials provider, JWT session cookie). Pinned to `5.0.0-beta.32`, the release that supports Next 16.                                                                                                          |
 | Prettier, ESLint, commitlint, husky | Formatting, code rules, commit message rules, local Git hook.                                                                                                                                                                                            |
 
 ## Data model decisions
@@ -86,6 +86,20 @@ Enforced by ESLint as errors, so CI fails on any of them:
 
 **Invitations.** An invitation carries the `role` the invitee gets on joining. Deleting the inviting admin keeps the invitation and clears `invitedById`.
 
+## Authentication and access control
+
+Admins sign in at `/admin/login` with email and password. Passwords are hashed with Argon2id. Sign-in is refused for any admin whose status is not `ACTIVE`, and the error message does not say whether the email exists. Unknown emails are checked against a dummy hash, so response time doesn't reveal it either.
+
+**Three layers protect `/admin` and `/api/admin`:**
+
+1. `src/proxy.ts` redirects to the login page (or answers 401 for `/api/admin/*`) when no session cookie is present. It only checks that the cookie exists, so it never grants access by itself.
+2. The admin layout (`src/app/admin/(protected)/layout.tsx`) re-checks the session on the server before rendering the shell.
+3. Every admin page, API route and server action calls `requireAdmin(permission)` or `withAdminApi(permission, handler)` from `src/server/auth/session.ts`. This is the check that matters. It loads the admin from the database on every request, so a disabled or deleted admin loses access immediately, even with a valid cookie.
+
+**Roles and permissions.** `src/config/roles.ts` maps each permission to the roles that hold it. Code checks permissions, never role names. `SUPER_ADMIN` has every permission; `ADMIN` has every permission except `manageAdmins`. The sidebar hides links the admin can't use, and the page itself answers with the forbidden page (`forbidden()`, enabled by `experimental.authInterrupts`).
+
+Verified against a production build: anonymous requests to every admin page redirect to login; `GET`/`POST /api/admin/me` return 401 both with no cookie and with a forged cookie that gets past the proxy; a disabled admin can't sign in, and an admin disabled mid-session gets 401 on the next request.
+
 ## Branches and CI/CD
 
 - `ci.yml`: runs on every PR: commitlint, lint, type-check, tests, build.
@@ -103,10 +117,11 @@ public/                   icons/, images/, sw.js
 src/
   proxy.ts                fast redirect for /admin (real auth checks live in server code)
   app/                    (public)/, (auth)/, admin/(protected)/, api/, offline/
-  components/             ui/, layout/, directory/, survey-form/, survey-builder/, charts/
+  components/             ui/ (shadcn), common/ (data table, pagination, confirm dialog, empty/loading/error states), layout/ (admin shell, notification bell), auth/, directory/, survey-form/, survey-builder/, charts/
   server/                 db/, auth/, services/, repositories/, email/, storage/, geocoding/, security/, analytics/
   validators/             Zod schemas shared by client and server
-  hooks/ lib/ types/ config/
+  config/                 roles.ts: permissions per role
+  hooks/ lib/ types/
   generated/prisma/       Prisma client output (git-ignored)
 tests/
 ```
