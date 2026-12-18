@@ -26,7 +26,7 @@ async function AdminFrame({ children }: { children: React.ReactNode }) {
     prisma.notification.findMany({
       where: { recipientId: admin.id },
       orderBy: { createdAt: "desc" },
-      take: 5,
+      take: 10,
       select: { id: true, message: true, createdAt: true, readAt: true },
     }),
   ]);

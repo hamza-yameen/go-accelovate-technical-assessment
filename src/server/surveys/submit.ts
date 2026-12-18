@@ -2,9 +2,12 @@
 
 import { headers } from "next/headers";
 import { prisma } from "@/server/db/prisma-client";
+import { sendNewResponse } from "@/server/email/emails";
+import { emailAdmins, notifyAdmins } from "@/server/notifications/notify";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { deleteImage, saveImage } from "@/server/storage/images";
-import type { FormField } from "@/types/survey";
+import { responseTitle } from "@/server/services/resource-display";
+import type { CardMapping, FormField } from "@/types/survey";
 import { answersSchema, fieldErrors, imageError } from "@/validators/answers";
 
 export type SubmitResult = { ok?: true; error?: string; fieldErrors?: Record<string, string> };
@@ -23,6 +26,8 @@ export async function submitResponse(surveyId: string, formData: FormData): Prom
   const survey = await prisma.survey.findFirst({
     where: { id: String(surveyId), isPublished: true, archivedAt: null },
     select: {
+      title: true,
+      cardMapping: true,
       versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, fields: true } },
     },
   });
@@ -61,13 +66,26 @@ export async function submitResponse(surveyId: string, formData: FormData): Prom
     answers[imageField.key] = { value: saved.key };
   }
 
+  const title = responseTitle(fields, answers, (survey.cardMapping ?? {}) as CardMapping);
+  let saved;
   try {
-    await prisma.surveyResponse.create({
-      data: { surveyId: String(surveyId), versionId: version.id, answers, imagePath },
+    saved = await prisma.$transaction(async (tx) => {
+      const response = await tx.surveyResponse.create({
+        data: { surveyId: String(surveyId), versionId: version.id, answers, imagePath },
+      });
+      const recipients = await notifyAdmins(tx, {
+        type: "NEW_RESPONSE",
+        message: `New response to "${survey.title}": ${title}`,
+      });
+      return { recipients, responseId: response.id };
     });
   } catch (error) {
     if (imagePath) await deleteImage(imagePath);
     throw error;
   }
+
+  emailAdmins(saved.recipients, (to) =>
+    sendNewResponse(to, { surveyTitle: survey.title, title, responseId: saved.responseId }),
+  );
   return { ok: true };
 }

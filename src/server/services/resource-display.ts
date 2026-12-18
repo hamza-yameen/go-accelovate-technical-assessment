@@ -74,7 +74,6 @@ export function buildResourceFields(
       .filter((part) => part && part !== "N/A")
       .join(sep) || null;
 
-
   const days = join([mapping.hoursStartDay, mapping.hoursEndDay], " – ");
 
   const times = join([mapping.hoursStartTime, mapping.hoursEndTime], " – ");
@@ -105,7 +104,6 @@ export function buildResourceFields(
 
   return { name: displayData.title, searchText, displayData };
 }
-
 
 export function categoryLinks(names: string[]) {
   return names.map((name) => ({

@@ -38,11 +38,10 @@ export async function approveResponse(id: string, note?: string): Promise<Result
   );
 
   const location = displayData.address ? await geocode(displayData.address) : null;
-  console.log("location : ", location)
+  console.log("location : ", location);
 
   try {
     const resource = await prisma.$transaction(async (tx) => {
-
       const { count } = await tx.surveyResponse.updateMany({
         where: { id: response.id, status: "PENDING" },
         data: {
