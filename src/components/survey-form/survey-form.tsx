@@ -5,7 +5,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { submitResponse, type SubmitResult } from "@/server/surveys/submit";
 import type { Answer, Answers, FormField } from "@/types/survey";
-import { answerError, answersSchema, fieldErrors, imageError } from "@/validators/answers";
+import { answerError, answersSchema, fieldErrors } from "@/validators/answers";
 import { FieldInput } from "./field-input";
 
 export type { FormField };
@@ -20,7 +20,6 @@ export function SurveyForm({
   idPrefix = "field",
   titleAs = "h1",
   initialAnswers = {},
-  currentImage = null,
   onSave,
 }: {
   surveyId?: string;
@@ -32,11 +31,10 @@ export function SurveyForm({
   idPrefix?: string;
   titleAs?: "h1" | "h2";
   initialAnswers?: Partial<Answers>;
-  currentImage?: string | null;
   onSave?: (data: FormData) => Promise<SubmitResult>;
 }) {
   const [answers, setAnswers] = useState<Partial<Answers>>(initialAnswers);
-  const [image, setImage] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Fields checked at least once. From then on they are re-checked on every change.
@@ -45,12 +43,9 @@ export function SurveyForm({
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
   const Title = titleAs;
-  const imageField = fields.find((f) => f.type === "IMAGE");
 
-  const errorFor = (field: FormField, answer: Answer | undefined, file = image) => {
-    if (field.type !== "IMAGE") return answerError(field, answer) ?? "";
-    return (file || !currentImage ? imageError(field, file) : null) ?? "";
-  };
+  const errorFor = (field: FormField, answer: Answer | undefined) =>
+    answerError(field, answer) ?? "";
 
   const setAnswer = (field: FormField, answer: Answer | undefined) => {
     setAnswers((prev) => ({ ...prev, [field.key]: answer }));
@@ -76,8 +71,6 @@ export function SurveyForm({
 
     const result = answersSchema(fields).safeParse(answers);
     const next = result.success ? {} : fieldErrors(result.error);
-    const fileError = imageField && errorFor(imageField, undefined);
-    if (imageField && fileError) next[imageField.key] = fileError;
     if (Object.keys(next).length > 0)
       return showErrors(next, "Please fix the answers marked below.");
 
@@ -86,7 +79,6 @@ export function SurveyForm({
 
     const data = new FormData();
     data.set("answers", JSON.stringify(answers));
-    if (image) data.set("image", image);
     data.set("homepage", String(new FormData(event.currentTarget).get("homepage") ?? ""));
 
     startTransition(async () => {
@@ -149,14 +141,9 @@ export function SurveyForm({
           termsText={termsText}
           answer={answers[field.key]}
           onChange={(answer) => setAnswer(field, answer)}
-          onFile={(file) => {
-            setImage(file);
-            setTouched((prev) => ({ ...prev, [field.key]: true }));
-            setErrors((prev) => ({ ...prev, [field.key]: errorFor(field, undefined, file) }));
-          }}
+          onBusyChange={setUploading}
           onBlur={() => checkField(field)}
           error={errors[field.key]}
-          currentImage={currentImage}
         />
       ))}
 
@@ -169,8 +156,16 @@ export function SurveyForm({
         {notice.ok && <p className="rounded-lg bg-muted p-3 text-sm">{notice.ok}</p>}
       </div>
 
-      <Button type="submit" disabled={pending} className="h-11 w-full sm:w-auto">
-        {pending ? (onSave ? "Saving…" : "Sending…") : onSave ? "Save changes" : "Submit"}
+      <Button type="submit" disabled={pending || uploading} className="h-11 w-full sm:w-auto">
+        {uploading
+          ? "Wait for the image…"
+          : pending
+            ? onSave
+              ? "Saving…"
+              : "Sending…"
+            : onSave
+              ? "Save changes"
+              : "Submit"}
       </Button>
     </form>
   );

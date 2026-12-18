@@ -101,7 +101,13 @@ Every other role holds one field. Section headings and the terms field can't hav
 - **On success** the response is saved as `PENDING` with the version it was answered against, and the form shows the survey's closing message.
 - **Spam protection: both a honeypot and a rate limit.** A hidden `homepage` field that people never see; if it is filled in, the server answers "ok" and stores nothing, so bots learn nothing. Plus at most 10 submissions per IP in 10 minutes. The IP is the last `x-forwarded-for` entry, the one Railway's proxy adds, so a visitor can't dodge the limit by sending their own header. The limiter is in memory (`src/server/security/rate-limit.ts`): per process and reset on restart, which is fine for one instance.
 
-**Image storage.** Images are saved in `uploads/` at the project root (git-ignored) under a random name, `<uuid>.png|jpg|webp`. The server checks the size (2 MB) and the real type from the file's first bytes, not the name or the browser's content type. `SurveyResponse.imagePath` holds the name, and `GET /api/files/<name>` serves it (only names in that exact format, so no path tricks). No upload means `imagePath` stays empty and the card uses the default image. Server actions accept bodies up to 3 MB (`next.config.ts`), so a 2 MB image plus form overhead fits and anything much larger is refused before it is read. On Railway, mount a volume at `/app/uploads`, or uploads are lost on every deploy.
+**Image storage.** Images go to a private Railway bucket (S3-compatible, via `@aws-sdk/client-s3`; client in `src/server/storage/s3.ts`, functions in `src/server/storage/images.ts`) under `images/<uuid>.png|jpg|webp`. Set `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` from the bucket's Credentials tab.
+
+- **Upload first, submit later.** Picking a file in the form (`src/components/survey-form/image-upload.tsx`) uploads it right away to `POST /api/uploads`, which checks the size (2 MB) and the real type from the file's first bytes, stores it under a random name and returns that name. The form shows a preview and keeps the name as the image field's answer; Submit is disabled while an upload is running.
+- **Remove** calls `DELETE /api/uploads/<name>`, which deletes the file from the bucket so a new one can be uploaded. It refuses images that a submitted response already uses, so nobody can delete a published resource's photo.
+- **On submit** the server checks that the named image really exists in the bucket and isn't used by another response, then saves the name in `SurveyResponse.imagePath` and in the answers. The image URL is always `/api/files/<name>`, which reads the object from the bucket and serves it with a long cache header; storing the name instead of a full URL keeps the data valid if the domain changes.
+- **Admin edit** uses the same control. Replacing or removing the image deletes the old file once the change is saved.
+- Both upload endpoints are rate limited per IP (20 per 10 minutes). Images uploaded but never submitted stay in the bucket (see the `shortcut:` note in `src/app/api/uploads/route.ts`).
 
 **Reviewing responses.** `/admin/survey/responses` lists responses with server-side pagination (10 per page), a status filter and a search over the text of every answer (raw SQL `answers::text ILIKE`, with `%` and `_` escaped). The detail page renders a response from the `SurveyVersion` it was submitted against, grouped by its section headings, so later survey edits never change how an old response reads. Approve and Reject take an optional note and record the reviewer and time. Only `PENDING` responses can be reviewed; a rejected response can't be approved later.
 
@@ -181,12 +187,11 @@ GitHub variable: `RAILWAY_SERVICE` (the app service name).
 .github/workflows/        ci.yml, deploy-dev.yml, deploy-test.yml
 prisma/                   schema.prisma, migrations/, seed/ (index.ts + seeders, data/)
 public/                   icons/, images/, sw.js
-uploads/                  uploaded survey images (git-ignored)
 src/
   proxy.ts                fast redirect for /admin (real auth checks live in server code)
   app/                    (public)/, (auth)/, admin/(protected)/, api/, offline/
   components/             ui/ (shadcn), common/ (data table, pagination, confirm dialog, empty/loading/error states), layout/ (admin shell, notification bell), auth/, directory/, survey-form/, survey-builder/, charts/
-  server/                 db/, auth/, surveys/ (builder and submit actions), storage/ (image uploads), security/ (rate limit), services/, repositories/, email/, geocoding/, analytics/
+  server/                 db/, auth/, surveys/ (builder and submit actions), storage/ (S3 bucket client and image uploads), security/ (rate limit), services/, repositories/, email/, geocoding/, analytics/
   validators/             Zod schemas shared by client and server
   config/                 roles.ts: permissions per role; field-types.ts: field types and display roles
   hooks/ lib/ types/

@@ -6,7 +6,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/file
   const image = path.length === 1 ? await readImage(path[0]) : null;
   if (!image) return new Response("Not found", { status: 404 });
 
-  return new Response(image.bytes, {
+  return new Response(Buffer.from(image.bytes), {
     headers: {
       "Content-Type": image.contentType,
       "Cache-Control": "public, max-age=31536000, immutable",

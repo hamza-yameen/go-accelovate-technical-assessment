@@ -7,11 +7,12 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { DAYS, IMAGE_TYPES } from "@/config/field-types";
+import { DAYS } from "@/config/field-types";
 import { FieldType } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
 import type { Answer, FormField } from "@/types/survey";
 import { countWords } from "@/validators/answers";
+import { ImageUpload } from "./image-upload";
 
 // Choice values the form uses for "Other" and "N/A". They are turned into { other } and { na }.
 const OTHER = "__other";
@@ -42,20 +43,18 @@ export function FieldInput({
   termsText,
   answer,
   onChange,
-  onFile,
+  onBusyChange,
   onBlur,
   error,
-  currentImage,
 }: {
   field: FormField;
   id: string;
   termsText: string | null;
   answer: Answer | undefined;
   onChange: (answer: Answer | undefined) => void;
-  onFile: (file: File | null) => void;
+  onBusyChange: (busy: boolean) => void;
   onBlur: () => void;
   error?: string;
-  currentImage?: string | null;
 }) {
   const { type, label, helperText, required } = field;
 
@@ -134,31 +133,17 @@ export function FieldInput({
           />
         </div>
       ) : type === "IMAGE" ? (
-        <>
-          {currentImage && (
-            <p className="text-sm text-muted-foreground">
-              Current image:{" "}
-              <a
-                href={`/api/files/${currentImage}`}
-                target="_blank"
-                rel="noreferrer"
-                className="underline underline-offset-4"
-              >
-                view
-              </a>
-              . Choose a file only to replace it.
-            </p>
-          )}
-          <Input
-            id={id}
-            type="file"
-            accept={IMAGE_TYPES.join(",")}
-            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-            aria-describedby={describedBy}
-            aria-invalid={Boolean(error) || undefined}
-            className="h-11"
-          />
-        </>
+        <ImageUpload
+          id={id}
+          value={typeof answer?.value === "string" ? answer.value : undefined}
+          onChange={(key) => {
+            onChange(key ? { value: key } : undefined);
+            onBlur();
+          }}
+          onBusyChange={onBusyChange}
+          describedBy={describedBy}
+          invalid={Boolean(error)}
+        />
       ) : (
         <TextControl {...props} />
       )}

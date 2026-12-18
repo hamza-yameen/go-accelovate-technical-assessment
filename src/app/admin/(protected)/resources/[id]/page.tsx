@@ -31,7 +31,6 @@ async function EditResource({ params }: Pick<PageProps<"/admin/resources/[id]">,
         select: {
           id: true,
           answers: true,
-          imagePath: true,
           version: { select: { fields: true } },
           survey: { select: { termsText: true } },
         },
@@ -42,10 +41,7 @@ async function EditResource({ params }: Pick<PageProps<"/admin/resources/[id]">,
 
   const response = resource.sourceResponse;
   const fields = response.version.fields as FormField[];
-  const imageKeys = new Set(fields.filter((f) => f.type === "IMAGE").map((f) => f.key));
-  const answers = Object.fromEntries(
-    Object.entries(response.answers as Answers).filter(([key]) => !imageKeys.has(key)),
-  );
+  const answers = response.answers as Answers;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -76,7 +72,6 @@ async function EditResource({ params }: Pick<PageProps<"/admin/resources/[id]">,
         fields={fields}
         idPrefix="edit"
         initialAnswers={answers}
-        currentImage={response.imagePath}
         onSave={updateResource.bind(null, resource.id)}
       />
     </div>

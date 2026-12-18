@@ -12,6 +12,9 @@ const answerShape = z.strictObject({
   na: z.literal(true).optional(),
 });
 
+// The name an uploaded image gets in storage: a random UUID plus the real file type.
+export const IMAGE_KEY = /^[0-9a-f-]{36}\.(png|jpg|webp)$/;
+
 export function countWords(text: string) {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
@@ -58,6 +61,11 @@ export function answerError(field: FormField, answer: Answer | undefined): strin
     return allowed.includes(text) ? null : "Choose one of the listed options.";
   }
 
+  if (type === "IMAGE") {
+    if (!text) return required ? "Please upload an image." : null;
+    return IMAGE_KEY.test(text) ? null : "Please upload the image again.";
+  }
+
   if (!text) return required ? "This field is required." : null;
 
   if (rules.minLength && text.length < rules.minLength) {
@@ -85,17 +93,17 @@ export function answerError(field: FormField, answer: Answer | undefined): strin
   return null;
 }
 
-export function imageError(field: FormField, file: { size: number; type: string } | null) {
-  if (!file) return field.required ? "Please upload an image." : null;
+// Quick check in the browser before uploading. The server checks the real bytes again.
+export function imageFileError(file: { size: number; type: string }) {
   if (!IMAGE_TYPES.includes(file.type)) return "Upload a PNG, JPG or WEBP image.";
   if (file.size > IMAGE_MAX_BYTES) return "The image must be 2 MB or smaller.";
   return null;
 }
 
 // Validates every answer, rejects unknown keys, and returns the answers trimmed with empty ones dropped.
-// Images are uploaded as a file, not as an answer, so they're left out here.
+// An image answer is the name of a file already uploaded through /api/uploads.
 export function answersSchema(fields: FormField[]) {
-  const questions = fields.filter((f) => f.type !== "SECTION_HEADING" && f.type !== "IMAGE");
+  const questions = fields.filter((f) => f.type !== "SECTION_HEADING");
 
   return z
     .record(z.string(), answerShape)

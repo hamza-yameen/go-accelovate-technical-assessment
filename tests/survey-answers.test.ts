@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { rateLimit } from "@/server/security/rate-limit";
-import { detectImageType } from "@/server/storage/images";
+import { detectImageType } from "@/server/storage/image-type";
 import type { FormField } from "@/types/survey";
-import { answersSchema, fieldErrors, imageError } from "@/validators/answers";
+import { answerError, answersSchema, fieldErrors, imageFileError } from "@/validators/answers";
 import { surveyFields } from "../prisma/seed/data/survey";
 
 const fields = surveyFields as FormField[];
@@ -86,10 +86,18 @@ describe("survey answers", () => {
   });
 
   it("checks image type and size", () => {
+    expect(imageFileError({ type: "image/png", size: 10 })).toBeNull();
+    expect(imageFileError({ type: "image/gif", size: 10 })).toMatch(/PNG, JPG or WEBP/);
+    expect(imageFileError({ type: "image/png", size: 3 * 1024 * 1024 })).toMatch(/2 MB/);
+  });
+
+  it("accepts only an uploaded image's name as the image answer", () => {
     const image = fields.find((f) => f.type === "IMAGE")!;
-    expect(imageError(image, null)).toBeNull();
-    expect(imageError(image, { type: "image/gif", size: 10 })).toMatch(/PNG, JPG or WEBP/);
-    expect(imageError(image, { type: "image/png", size: 3 * 1024 * 1024 })).toMatch(/2 MB/);
+    const key = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed.png";
+    expect(answerError(image, { value: key })).toBeNull();
+    expect(answerError(image, { value: "../secret.png" })).toMatch(/upload the image again/);
+    expect(answerError({ ...image, required: true }, undefined)).toMatch(/upload an image/);
+    expect(answerError({ ...image, required: false }, undefined)).toBeNull();
   });
 
   it("detects the real image type from the file's bytes", () => {

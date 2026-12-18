@@ -45,6 +45,12 @@ const eslintConfig = defineConfig([
           modifiers: ["requiresQuotes"],
           format: null,
         },
+        // The AWS SDK's S3 command inputs use PascalCase keys.
+        {
+          selector: "objectLiteralProperty",
+          filter: { regex: "^(Bucket|Key|Body|ContentType)$", match: true },
+          format: null,
+        },
       ],
     },
   },

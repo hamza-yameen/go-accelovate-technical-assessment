@@ -5,10 +5,11 @@ import { prisma } from "@/server/db/prisma-client";
 import { geocode } from "@/server/geocoding/geocode";
 import { invalidateResources } from "@/server/resources/cache";
 import { buildResourceFields, categoryLinks } from "@/server/services/resource-display";
-import { deleteImage, saveImage } from "@/server/storage/images";
+import { deleteImage } from "@/server/storage/images";
+import { uploadedImageError } from "@/server/storage/uploads";
 import type { SubmitResult } from "@/server/surveys/submit";
 import type { CardMapping, DisplayData, FormField, SnapshotField } from "@/types/survey";
-import { answersSchema, fieldErrors, imageError } from "@/validators/answers";
+import { answersSchema, fieldErrors } from "@/validators/answers";
 
 const NOT_FOUND = { error: "This resource no longer exists." };
 
@@ -33,29 +34,21 @@ export async function updateResource(id: string, formData: FormData): Promise<Su
   }
 
   const parsed = answersSchema(fields).safeParse(raw);
-  const errors = parsed.success ? {} : fieldErrors(parsed.error);
-
-  const imageField = fields.find((f) => f.type === "IMAGE");
-  const upload = formData.get("image");
-  const file = upload instanceof File && upload.size > 0 ? upload : null;
-  const fileError = imageField && file && imageError(imageField, file);
-  if (imageField && fileError) errors[imageField.key] = fileError;
-
-  if (!parsed.success || Object.keys(errors).length > 0) {
-    return { error: "Some answers need fixing.", fieldErrors: errors };
+  if (!parsed.success) {
+    return { error: "Some answers need fixing.", fieldErrors: fieldErrors(parsed.error) };
   }
-
-  // Keep the stored image unless a new one was uploaded.
   const answers = parsed.data;
-  let imagePath = response.imagePath;
-  if (imageField && file) {
-    const saved = await saveImage(file);
-    if ("error" in saved) {
-      return { error: saved.error, fieldErrors: { [imageField.key]: saved.error } };
+
+  // The image answer is the name of an uploaded file: the current one, a new upload, or none.
+  const imageField = fields.find((f) => f.type === "IMAGE");
+  const imageKey = imageField ? answers[imageField.key]?.value : undefined;
+  const imagePath = typeof imageKey === "string" ? imageKey : null;
+  if (imageField && imagePath && imagePath !== response.imagePath) {
+    const imageError = await uploadedImageError(imagePath, response.id);
+    if (imageError) {
+      return { error: imageError, fieldErrors: { [imageField.key]: imageError } };
     }
-    imagePath = saved.key;
   }
-  if (imageField && imagePath) answers[imageField.key] = { value: imagePath };
 
   const { name, searchText, displayData } = buildResourceFields(
     fields as SnapshotField[],
@@ -72,29 +65,24 @@ export async function updateResource(id: string, formData: FormData): Promise<Su
       ? await geocode(displayData.address)
       : null;
 
-  try {
-    await prisma.$transaction([
-      prisma.surveyResponse.update({
-        where: { id: response.id },
-        data: { answers, imagePath },
-      }),
-      prisma.resource.update({
-        where: { id: resource.id },
-        data: {
-          name,
-          searchText,
-          displayData,
-          latitude: location?.latitude ?? null,
-          longitude: location?.longitude ?? null,
-          categories: { deleteMany: {}, create: categoryLinks(displayData.categories) },
-        },
-      }),
-    ]);
-  } catch (error) {
-    if (imagePath !== response.imagePath && imagePath) await deleteImage(imagePath);
-    throw error;
-  }
-  // The replaced image belonged only to this response, so it can go.
+  await prisma.$transaction([
+    prisma.surveyResponse.update({
+      where: { id: response.id },
+      data: { answers, imagePath },
+    }),
+    prisma.resource.update({
+      where: { id: resource.id },
+      data: {
+        name,
+        searchText,
+        displayData,
+        latitude: location?.latitude ?? null,
+        longitude: location?.longitude ?? null,
+        categories: { deleteMany: {}, create: categoryLinks(displayData.categories) },
+      },
+    }),
+  ]);
+  // The old image belonged only to this response, so once it's replaced or removed it can go.
   if (response.imagePath && imagePath !== response.imagePath) await deleteImage(response.imagePath);
 
   invalidateResources();
