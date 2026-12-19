@@ -1,0 +1,45 @@
+name: PR title
+
+# Pull request titles must follow Conventional Commits, like commit messages.
+# Release pull requests between the environment branches (dev -> test, test -> main) get
+# GitHub's default title ("Dev", "Test"), so those are renamed automatically first.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write # only to rename release pull requests
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Name release pull requests
+        id: release
+        env:
+          # passed through env, never inlined, so a crafted title can't run shell commands
+          TITLE: ${{ github.event.pull_request.title }}
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          PR_URL: ${{ github.event.pull_request.url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! echo "$TITLE" | npx commitlint > /dev/null 2>&1 && [[ "$HEAD" =~ ^(dev|test)$ ]]; then
+            TITLE="chore(release): merge $HEAD into $BASE"
+            curl -sf -X PATCH "$PR_URL" \
+              -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              -d "$(jq -nc --arg title "$TITLE" '{title: $title}')" > /dev/null
+            echo "Renamed the release pull request to: $TITLE"
+          fi
+          { echo "title<<EOF_TITLE"; echo "$TITLE"; echo "EOF_TITLE"; } >> "$GITHUB_OUTPUT"
+      - name: Lint pull request title
+        env:
+          TITLE: ${{ steps.release.outputs.title }}
+        run: echo "$TITLE" | npx commitlint
