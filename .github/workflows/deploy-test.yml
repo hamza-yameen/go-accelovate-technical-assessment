@@ -4,6 +4,10 @@ on:
   push:
     branches: [test]
 
+env:
+  # The app service's name in Railway (not the Postgres one). Change it here if yours differs.
+  RAILWAY_SERVICE: web
+
 concurrency: deploy-test
 
 jobs:
@@ -28,6 +32,10 @@ jobs:
           # public URL: Actions runs outside Railway's private network
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
       - name: Deploy to Railway
-        run: npx --yes @railway/cli up --ci --service "${{ vars.RAILWAY_SERVICE }}" --environment test
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TEST_TOKEN }}
+          # Account token: the free plan has no project tokens. The CLI reads it from RAILWAY_API_TOKEN.
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TEST_TOKEN }}
+        run: |
+          npm install -g @railway/cli
+          railway link --project "${{ vars.RAILWAY_PROJECT_ID }}" --environment test --service "$RAILWAY_SERVICE"
+          railway up --ci --service "$RAILWAY_SERVICE" --environment test

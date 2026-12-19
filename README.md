@@ -247,11 +247,25 @@ Every public and admin page (home in card and list view, survey list and form, l
 
 ## Branches and CI/CD
 
-- `ci.yml`: runs on every PR: commitlint, lint, type-check, tests, build.
-- `deploy-dev.yml` / `deploy-test.yml`: on push to `dev` / `test`: run CI, `prisma migrate deploy`, then `railway up`.
+Railway has one project with two environments, `development` and `test`, each with its own PostgreSQL, app service and variables. Branch `dev` deploys to `development`, branch `test` deploys to `test`.
 
-GitHub secrets: `RAILWAY_DEV_TOKEN`, `RAILWAY_TEST_TOKEN` (Railway project tokens per environment), `DEV_DATABASE_URL`, `TEST_DATABASE_URL` (public Postgres URLs).
-GitHub variable: `RAILWAY_SERVICE` (the app service name).
+- `ci.yml` runs on every pull request: commitlint on the commits **and the pull request title**, Prettier check, lint, type-check, tests, build. It runs again when the title is edited.
+- `deploy-dev.yml` / `deploy-test.yml` run on every push to `dev` / `test`:
+  1. the whole of `ci.yml` first; if anything fails, nothing deploys;
+  2. `prisma migrate deploy` against that environment's database;
+  3. `railway link` + `railway up` to that Railway environment.
+- Railway's own GitHub auto-deploy is off (the app service has no connected repo), so the checks can't be bypassed; only the pipeline deploys.
+- Deploys use Railway **account tokens** (`RAILWAY_API_TOKEN`) because the free plan has no project tokens. An account token can reach the whole Railway account, so it lives only in GitHub Secrets and will be revoked after the assessment.
+
+| GitHub (Settings → Secrets and variables → Actions) | Kind     | Value                                      |
+| --------------------------------------------------- | -------- | ------------------------------------------ |
+| `DEVELOPMENT_DATABASE_URL`                          | secret   | development Postgres `DATABASE_PUBLIC_URL` |
+| `TEST_DATABASE_URL`                                 | secret   | test Postgres `DATABASE_PUBLIC_URL`        |
+| `RAILWAY_DEVELOPMENT_TOKEN`                         | secret   | Railway account token                      |
+| `RAILWAY_TEST_TOKEN`                                | secret   | Railway account token                      |
+| `RAILWAY_PROJECT_ID`                                | variable | the Railway project id                     |
+
+The app service's Railway name is set once at the top of each deploy workflow (`RAILWAY_SERVICE: web`). The database URLs are the public ones because GitHub Actions runs outside Railway's private network. The app itself uses the private `${{Postgres.DATABASE_URL}}` reference in its Railway variables.
 
 ## Structure
 
