@@ -165,7 +165,7 @@ with angles in radians. It is accurate to about 0.5% (the Earth is not a perfect
   - **Category chart: our own `AnalyticsEvent` table.** Filtering by year, month, day or range is one indexed Prisma `groupBy` on `createdAt`, it needs no private key, it works when PostHog is down or blocked by an ad blocker in the admin's browser, and it can list categories nobody used (count 0), which PostHog can't, since it only knows events that happened. Ad blockers can also stop the visitor's PostHog event; our own request to the same site is blocked much less often.
   - **Website sessions card: the PostHog query API**, because sessions are what PostHog measures and we don't track them ourselves. `countSessions` (`src/server/analytics/posthog.ts`) runs a HogQL query (`count(DISTINCT $session_id)` in the selected dates) on the server with `POSTHOG_PERSONAL_API_KEY` and `POSTHOG_PROJECT_ID`. Those variables have no `NEXT_PUBLIC_` prefix and the file is `server-only`, so the private key never reaches the browser. The query goes to the app host (`us.posthog.com`), derived from the ingestion host.
 - **When PostHog is not reachable** (no key, bad key, error or slower than 8 seconds) the sessions card shows "—" and "PostHog is unavailable right now", and the error is logged. The card loads in its own `Suspense`, so a slow PostHog never holds up the rest of the dashboard.
-- **Filters:** Year, Month (with a year), a single Date, or a From/To range, kept in the URL by a plain GET form. If several are set, the range wins, then the date, then year and month; with none it shows all time. A reversed range is put in order and the To day is included. Invalid values are ignored (`parseFilters`/`dateRange` in `src/validators/dashboard.ts`). Days run midnight to midnight UTC, the same as PostHog's timestamps.
+- **Filters:** Year, Month (with a year) or a single Date, kept in the URL by a plain GET form. If a date is set it wins over year and month; with none it shows all time. Invalid values are ignored (`parseFilters`/`dateRange` in `src/validators/dashboard.ts`). Days run midnight to midnight UTC, the same as PostHog's timestamps.
 - **The page:** stat cards for website sessions (in the selected dates), total resources (with how many are active), pending responses and total admins (current totals); then a horizontal Recharts bar chart of every category, most used at the top, with "Most used" and "Least used" called out and a "Show as a table" view for screen readers and exact numbers.
 
 **Admins and invitations** (`/admin/admins`, super admins only; `src/server/admins/actions.ts`).
@@ -247,11 +247,25 @@ Every public and admin page (home in card and list view, survey list and form, l
 
 ## Branches and CI/CD
 
-- `ci.yml`: runs on every PR: commitlint, lint, type-check, tests, build.
-- `deploy-dev.yml` / `deploy-test.yml`: on push to `dev` / `test`: run CI, `prisma migrate deploy`, then `railway up`.
+Railway has one project with two environments, `development` and `test`, each with its own PostgreSQL, app service and variables. Branch `dev` deploys to `development`, branch `test` deploys to `test`.
 
-GitHub secrets: `RAILWAY_DEV_TOKEN`, `RAILWAY_TEST_TOKEN` (Railway project tokens per environment), `DEV_DATABASE_URL`, `TEST_DATABASE_URL` (public Postgres URLs).
-GitHub variable: `RAILWAY_SERVICE` (the app service name).
+- `ci.yml` runs on every pull request: commitlint on the commits **and the pull request title**, Prettier check, lint, type-check, tests, build. It runs again when the title is edited.
+- `deploy-dev.yml` / `deploy-test.yml` run on every push to `dev` / `test`:
+  1. the whole of `ci.yml` first; if anything fails, nothing deploys;
+  2. `prisma migrate deploy` against that environment's database;
+  3. `railway link` + `railway up` to that Railway environment.
+- Railway's own GitHub auto-deploy is off (the app service has no connected repo), so the checks can't be bypassed; only the pipeline deploys.
+- Deploys use Railway **account tokens** (`RAILWAY_API_TOKEN`) because the free plan has no project tokens. An account token can reach the whole Railway account, so it lives only in GitHub Secrets and will be revoked after the assessment.
+
+| GitHub (Settings → Secrets and variables → Actions) | Kind     | Value                                      |
+| --------------------------------------------------- | -------- | ------------------------------------------ |
+| `DEVELOPMENT_DATABASE_URL`                          | secret   | development Postgres `DATABASE_PUBLIC_URL` |
+| `TEST_DATABASE_URL`                                 | secret   | test Postgres `DATABASE_PUBLIC_URL`        |
+| `RAILWAY_DEVELOPMENT_TOKEN`                         | secret   | Railway account token                      |
+| `RAILWAY_TEST_TOKEN`                                | secret   | Railway account token                      |
+| `RAILWAY_PROJECT_ID`                                | variable | the Railway project id                     |
+
+The app service's Railway name is set once at the top of each deploy workflow (`RAILWAY_SERVICE: web`). The database URLs are the public ones because GitHub Actions runs outside Railway's private network. The app itself uses the private `${{Postgres.DATABASE_URL}}` reference in its Railway variables.
 
 ## Structure
 

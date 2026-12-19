@@ -2,13 +2,13 @@ import { InboxIcon } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DataTable } from "@/components/common/data-table";
+import { FilterBar } from "@/components/common/filter-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadingState } from "@/components/common/loading-state";
 import { PageHeader } from "@/components/common/page-header";
 import { Pagination } from "@/components/common/pagination";
 import { StatusBadge } from "@/components/responses/status-badge";
 import { SurveyTabs } from "@/components/survey-builder/survey-tabs";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -83,24 +83,32 @@ async function Responses({
 
   return (
     <div className="space-y-4">
-      <form className="flex flex-wrap items-end gap-3" role="search">
-        <div className="min-w-0 flex-1 space-y-2 sm:max-w-sm">
+      <FilterBar
+        action="/admin/survey/responses"
+        active={Boolean(q || status)}
+        className="sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
+      >
+        <div className="space-y-2">
           <Label htmlFor="q">Search answers</Label>
-          <Input id="q" name="q" type="search" defaultValue={q} placeholder="Name, city, phone…" />
+          <Input
+            id="q"
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder="Name, city, phone…"
+            className="bg-background"
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="status">Status</Label>
-          <NativeSelect id="status" name="status" defaultValue={status ?? ""}>
+          <NativeSelect id="status" name="status" defaultValue={status ?? ""} className="w-full">
             <NativeSelectOption value="">All</NativeSelectOption>
             <NativeSelectOption value="PENDING">Pending</NativeSelectOption>
             <NativeSelectOption value="APPROVED">Approved</NativeSelectOption>
             <NativeSelectOption value="REJECTED">Rejected</NativeSelectOption>
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline" className="min-h-11">
-          Apply
-        </Button>
-      </form>
+      </FilterBar>
 
       <DataTable
         caption="Survey responses"

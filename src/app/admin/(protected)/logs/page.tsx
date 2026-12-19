@@ -1,13 +1,12 @@
 import { ScrollTextIcon } from "lucide-react";
-import Link from "next/link";
 import { Suspense } from "react";
 import { DataTable } from "@/components/common/data-table";
+import { FilterBar } from "@/components/common/filter-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadingState } from "@/components/common/loading-state";
 import { PageHeader } from "@/components/common/page-header";
 import { Pagination } from "@/components/common/pagination";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   NativeSelect,
@@ -64,7 +63,11 @@ async function Logs({ searchParams }: Pick<PageProps<"/admin/logs">, "searchPara
 
   return (
     <div className="space-y-4">
-      <form className="grid gap-3 rounded-xl border bg-muted/30 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:p-4">
+      <FilterBar
+        action="/admin/logs"
+        active={filtered}
+        className="sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+      >
         <div className="space-y-2">
           <Label htmlFor="action">Action</Label>
           <NativeSelect id="action" name="action" defaultValue={action ?? ""} className="w-full">
@@ -91,20 +94,7 @@ async function Logs({ searchParams }: Pick<PageProps<"/admin/logs">, "searchPara
             ))}
           </NativeSelect>
         </div>
-        <div className="flex items-end gap-2">
-          <Button type="submit" className="min-h-11 flex-1">
-            Apply
-          </Button>
-          {filtered && (
-            <Link
-              href="/admin/logs"
-              className={buttonVariants({ variant: "outline", className: "min-h-11 flex-1" })}
-            >
-              Clear
-            </Link>
-          )}
-        </div>
-      </form>
+      </FilterBar>
 
       <DataTable
         caption="Admin activity log"
