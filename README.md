@@ -266,7 +266,7 @@ Railway has one project with two environments, `development` and `test`, each wi
 | `RAILWAY_TEST_TOKEN`                                | secret   | Railway account token                      |
 | `RAILWAY_PROJECT_ID`                                | variable | the Railway project id                     |
 
-The app service's Railway name is set once at the top of each deploy workflow (`RAILWAY_SERVICE: web`). The database URLs are the public ones because GitHub Actions runs outside Railway's private network. The app itself uses the private `${{Postgres.DATABASE_URL}}` reference in its Railway variables.
+The Railway environment and app service names are set at the top of each deploy workflow (`RAILWAY_ENVIRONMENT`, `RAILWAY_SERVICE`, case-sensitive). Before deploying, the workflow looks up that exact service in that environment through Railway's API and deploys to it by id, failing with a clear message if either is missing. The database URLs are the public ones because GitHub Actions runs outside Railway's private network. The app itself uses the private `${{Postgres.DATABASE_URL}}` reference in its Railway variables.
 
 ## Structure
 

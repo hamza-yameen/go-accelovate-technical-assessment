@@ -5,7 +5,8 @@ on:
     branches: [test]
 
 env:
-  # The app service's name in Railway (not the Postgres one). Change it here if yours differs.
+  # Must match the names in Railway exactly (case-sensitive).
+  RAILWAY_ENVIRONMENT: test
   RAILWAY_SERVICE: web
 
 concurrency: deploy-test
@@ -31,28 +32,40 @@ jobs:
         env:
           # public URL: Actions runs outside Railway's private network
           DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-      - name: Check Railway access
+      - name: Find the Railway service
         env:
+          # Account token: the free plan has no project tokens.
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TEST_TOKEN }}
           PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-        # Fails early with a clear reason, and lists the project's real environment and service names.
+        # Looks up the exact service in the target environment and deploys to it by id, so a
+        # near-duplicate name (e.g. "Web" vs "web") can never be picked. Fails with a clear reason.
         run: |
-          query=$(jq -nc --arg id "$PROJECT_ID" '{query: "query($id: String!) { project(id: $id) { name environments { edges { node { name } } } services { edges { node { name } } } } }", variables: {id: $id}}')
+          query=$(jq -nc --arg id "$PROJECT_ID" '{query: "query($id: String!) { project(id: $id) { name environments { edges { node { id name serviceInstances { edges { node { serviceId serviceName } } } } } } } }", variables: {id: $id}}')
           result=$(curl -s https://backboard.railway.com/graphql/v2 \
             -H "Authorization: Bearer $RAILWAY_API_TOKEN" -H "Content-Type: application/json" -d "$query")
           if ! echo "$result" | jq -e '.data.project' > /dev/null; then
-            echo "::error::This token can't see project $PROJECT_ID. Create the token (Account Settings > Tokens) while logged in to the Railway account that owns the project, choose that project's workspace, and paste it into the RAILWAY_TEST_TOKEN secret."
+            echo "::error::This token can't see project $PROJECT_ID. Create it (Account Settings > Tokens) in the account and workspace that own the project, and paste it into the RAILWAY_TEST_TOKEN secret."
             echo "Railway said: $(echo "$result" | jq -c '.errors // .')"
             exit 1
           fi
-          echo "Project: $(echo "$result" | jq -r '.data.project.name')"
-          echo "Environments: $(echo "$result" | jq -r '[.data.project.environments.edges[].node.name] | join(", ")')"
-          echo "Services: $(echo "$result" | jq -r '[.data.project.services.edges[].node.name] | join(", ")')"
+          environments=$(echo "$result" | jq -c '[.data.project.environments.edges[].node]')
+          environment=$(echo "$environments" | jq -c --arg name "$RAILWAY_ENVIRONMENT" 'map(select(.name == $name)) | first // empty')
+          if [ -z "$environment" ]; then
+            echo "::error::Railway has no environment named '$RAILWAY_ENVIRONMENT'. It has: $(echo "$environments" | jq -r 'map(.name) | join(", ")'). Rename it in Railway or change RAILWAY_ENVIRONMENT at the top of this workflow."
+            exit 1
+          fi
+          services=$(echo "$environment" | jq -c '[.serviceInstances.edges[].node]')
+          service_id=$(echo "$services" | jq -r --arg name "$RAILWAY_SERVICE" 'map(select(.serviceName == $name)) | first | .serviceId // empty')
+          if [ -z "$service_id" ]; then
+            echo "::error::Environment '$RAILWAY_ENVIRONMENT' has no service named '$RAILWAY_SERVICE'. Services there: $(echo "$services" | jq -r 'map(.serviceName) | join(", ")'). Add the service to this environment in Railway or change RAILWAY_SERVICE at the top of this workflow."
+            exit 1
+          fi
+          echo "Deploying to service '$RAILWAY_SERVICE' ($service_id) in environment '$RAILWAY_ENVIRONMENT'."
+          echo "RAILWAY_SERVICE_ID=$service_id" >> "$GITHUB_ENV"
       - name: Deploy to Railway
         env:
-          # Account token: the free plan has no project tokens. The CLI reads it from RAILWAY_API_TOKEN.
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TEST_TOKEN }}
         run: |
           npm install -g @railway/cli
-          railway link --project "${{ vars.RAILWAY_PROJECT_ID }}" --environment test --service "$RAILWAY_SERVICE"
-          railway up --ci --service "$RAILWAY_SERVICE" --environment test
+          railway link --project "${{ vars.RAILWAY_PROJECT_ID }}" --environment "$RAILWAY_ENVIRONMENT" --service "$RAILWAY_SERVICE_ID"
+          railway up --ci --service "$RAILWAY_SERVICE_ID" --environment "$RAILWAY_ENVIRONMENT"
