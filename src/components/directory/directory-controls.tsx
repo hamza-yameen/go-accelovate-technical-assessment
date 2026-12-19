@@ -2,7 +2,7 @@
 
 import { LocateFixedIcon, SearchIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,9 +49,25 @@ export function DirectoryControls({
   };
 
   const current = { q, category, sort, lat: location?.lat, lng: location?.lng };
+  const searchRef = useRef<HTMLInputElement>(null);
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Search as you type, once typing pauses. Enter and the Search button still work at once.
+  const searchSoon = (value: string) => {
+    clearTimeout(typing.current);
+    typing.current = setTimeout(() => go({ ...current, q: value.trim() }), 400);
+  };
+  const filtered = Boolean(q || category || sort !== "daily" || location);
+
+  const clearAll = () => {
+    clearTimeout(typing.current);
+    if (searchRef.current) searchRef.current.value = "";
+    setLocationError(undefined);
+    go({});
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    clearTimeout(typing.current);
     const form = new FormData(event.currentTarget);
     go({
       ...current,
@@ -101,8 +117,10 @@ export function DirectoryControls({
           <Label htmlFor="q">Search</Label>
           <div className="flex gap-2">
             <Input
+              ref={searchRef}
               id="q"
               name="q"
+              onChange={(e) => searchSoon(e.target.value)}
               type="search"
               defaultValue={q}
               placeholder="Name, category or address"
@@ -190,7 +208,14 @@ export function DirectoryControls({
             {sort === "near" ? "Nearest first." : sort === "far" ? "Farthest first." : ""}
           </p>
         )}
-        {pending && <p className="text-muted-foreground">Updating results…</p>}
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+          <p className="text-muted-foreground">{pending ? "Updating results…" : ""}</p>
+          {filtered && (
+            <Button type="button" variant="ghost" className="min-h-11" onClick={clearAll}>
+              <XIcon aria-hidden /> Clear all filters
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

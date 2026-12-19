@@ -19,8 +19,6 @@ export type DashboardFilters = {
   year?: number;
   month?: number; // 1-12, only used with a year
   date?: string; // YYYY-MM-DD
-  from?: string;
-  to?: string;
 };
 
 // from is inclusive, to is exclusive. Both missing means all time.
@@ -43,26 +41,15 @@ export function parseFilters(params: Record<string, string | string[] | undefine
   if (Number.isInteger(year) && year >= 2000 && year <= 2100) filters.year = year;
   if (filters.year && Number.isInteger(month) && month >= 1 && month <= 12) filters.month = month;
   filters.date = parseDay(params.date);
-  filters.from = parseDay(params.from);
-  filters.to = parseDay(params.to);
   return filters;
 }
 
-// A range wins over a single date, which wins over year/month.
+// A single date wins over year/month.
 // shortcut: days start at midnight UTC (same as PostHog's timestamps); use the directory's
 // time zone if admins outside UTC find the day edges confusing.
 export function dateRange(filters: DashboardFilters): DateRange {
   const day = (value: string) => new Date(`${value}T00:00:00Z`);
 
-  if (filters.from || filters.to) {
-    let from = filters.from ? day(filters.from) : undefined;
-    let to = filters.to ? new Date(day(filters.to).getTime() + DAY) : undefined;
-    if (from && to && from >= to)
-      [from, to] = [new Date(to.getTime() - DAY), new Date(from.getTime() + DAY)];
-    const fromLabel = from ? from.toISOString().slice(0, 10) : "the start";
-    const toLabel = to ? new Date(to.getTime() - DAY).toISOString().slice(0, 10) : "today";
-    return { from, to, label: `${fromLabel} to ${toLabel}` };
-  }
   if (filters.date) {
     const from = day(filters.date);
     return { from, to: new Date(from.getTime() + DAY), label: filters.date };
