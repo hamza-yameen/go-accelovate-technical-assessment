@@ -1,6 +1,7 @@
 import { BookOpenIcon } from "lucide-react";
 import Link from "next/link";
 import { PostHogInit } from "@/components/analytics/posthog-init";
+import { EnvironmentBadge } from "@/components/layout/environment-badge";
 import { InstallButton } from "@/components/pwa/install-button";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           <Link href="/" className="flex min-h-11 items-center gap-2 font-semibold">
             <BookOpenIcon className="size-6 text-primary" aria-hidden />
             Resource Directory
+            <EnvironmentBadge />
           </Link>
           <nav
             aria-label="Main"

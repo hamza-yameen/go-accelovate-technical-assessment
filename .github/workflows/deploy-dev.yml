@@ -6,7 +6,7 @@ on:
 
 env:
   # Must match the names in Railway exactly (case-sensitive).
-  RAILWAY_ENVIRONMENT: development
+  RAILWAY_ENVIRONMENT: production
   RAILWAY_SERVICE: web
 
 concurrency: deploy-dev

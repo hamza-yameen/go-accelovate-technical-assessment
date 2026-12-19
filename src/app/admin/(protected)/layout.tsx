@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { LoadingState } from "@/components/common/loading-state";
 import { AdminShell } from "@/components/layout/admin-shell";
+import { EnvironmentBadge } from "@/components/layout/environment-badge";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { requireAdmin } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma-client";
@@ -35,15 +36,18 @@ async function AdminFrame({ children }: { children: React.ReactNode }) {
     <AdminShell
       admin={{ name: admin.name, email: admin.email, role: admin.role }}
       bell={
-        <NotificationBell
-          unreadCount={unreadCount}
-          notifications={latest.map((n) => ({
-            id: n.id,
-            message: n.message,
-            createdAt: n.createdAt.toISOString(),
-            read: n.readAt !== null,
-          }))}
-        />
+        <>
+          <EnvironmentBadge className="mr-1" />
+          <NotificationBell
+            unreadCount={unreadCount}
+            notifications={latest.map((n) => ({
+              id: n.id,
+              message: n.message,
+              createdAt: n.createdAt.toISOString(),
+              read: n.readAt !== null,
+            }))}
+          />
+        </>
       }
     >
       {children}
