@@ -249,7 +249,8 @@ Every public and admin page (home in card and list view, survey list and form, l
 
 Railway has one project with two environments, `development` and `test`, each with its own PostgreSQL, app service and variables. Branch `dev` deploys to `development`, branch `test` deploys to `test`.
 
-- `ci.yml` runs on every pull request: commitlint on the commits **and the pull request title**, Prettier check, lint, type-check, tests, build. It runs again when the title is edited.
+- `ci.yml` runs on every pull request: commitlint on the commits, Prettier check, lint, type-check, tests, build.
+- `pr-title.yml` checks every pull request title with commitlint too. Release pull requests from `dev` or `test` that still have GitHub's default title ("Dev", "Test") are renamed to `chore(release): merge dev into test` first; any other title must already follow the format.
 - `deploy-dev.yml` / `deploy-test.yml` run on every push to `dev` / `test`:
   1. the whole of `ci.yml` first; if anything fails, nothing deploys;
   2. `prisma migrate deploy` against that environment's database;
@@ -265,12 +266,12 @@ Railway has one project with two environments, `development` and `test`, each wi
 | `RAILWAY_TEST_TOKEN`                                | secret   | Railway account token                      |
 | `RAILWAY_PROJECT_ID`                                | variable | the Railway project id                     |
 
-The app service's Railway name is set once at the top of each deploy workflow (`RAILWAY_SERVICE: web`). The database URLs are the public ones because GitHub Actions runs outside Railway's private network. The app itself uses the private `${{Postgres.DATABASE_URL}}` reference in its Railway variables.
+The Railway environment and app service names are set at the top of each deploy workflow (`RAILWAY_ENVIRONMENT`, `RAILWAY_SERVICE`, case-sensitive). Before deploying, the workflow looks up that exact service in that environment through Railway's API and deploys to it by id, failing with a clear message if either is missing. The database URLs are the public ones because GitHub Actions runs outside Railway's private network. The app itself uses the private `${{Postgres.DATABASE_URL}}` reference in its Railway variables.
 
 ## Structure
 
 ```
-.github/workflows/        ci.yml, deploy-dev.yml, deploy-test.yml
+.github/workflows/        ci.yml, pr-title.yml, deploy-dev.yml, deploy-test.yml
 prisma/                   schema.prisma, migrations/, seed/ (index.ts + seeders, data/)
 public/                   icons/, images/, sw.js
 src/
