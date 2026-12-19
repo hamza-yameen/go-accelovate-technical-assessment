@@ -45,12 +45,12 @@ const eslintConfig = defineConfig([
           modifiers: ["requiresQuotes"],
           format: null,
         },
-        // Keys set by other APIs: S3 command inputs, the HTTP Authorization header, PostHog options.
+        // Keys set by other APIs: S3 command inputs, the HTTP Authorization header, PostHog options, web app manifest.
         {
           selector: "objectLiteralProperty",
           filter: {
             regex:
-              "^(Bucket|Key|Body|ContentType|Authorization|api_host|capture_pageview|person_profiles)$",
+              "^(Bucket|Key|Body|ContentType|Authorization|api_host|capture_pageview|person_profiles|short_name|start_url|background_color|theme_color)$",
             match: true,
           },
           format: null,

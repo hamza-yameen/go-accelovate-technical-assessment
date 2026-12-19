@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ServiceWorker } from "@/components/pwa/service-worker";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,12 +16,22 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Resource Directory",
   description: "Find local resources and services",
+  applicationName: "Resource Directory",
+  // iOS "Add to Home Screen": open full screen with this name. The icon is app/apple-icon.png.
+  appleWebApp: { capable: true, title: "Resources", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#171717",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }

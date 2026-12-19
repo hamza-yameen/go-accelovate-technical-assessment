@@ -1,6 +1,7 @@
 import { BookOpenIcon } from "lucide-react";
 import Link from "next/link";
 import { PostHogInit } from "@/components/analytics/posthog-init";
+import { InstallButton } from "@/components/pwa/install-button";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -40,6 +41,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             >
               Admin
             </Link>
+            <InstallButton />
           </nav>
         </div>
       </header>

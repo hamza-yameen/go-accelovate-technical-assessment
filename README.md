@@ -185,6 +185,19 @@ Admins sign in at `/admin/login` with email and password. Passwords are hashed w
 
 Verified against a production build: anonymous requests to every admin page redirect to login; `GET`/`POST /api/admin/me` return 401 both with no cookie and with a forged cookie that gets past the proxy; a disabled admin can't sign in, and an admin disabled mid-session gets 401 on the next request.
 
+## Progressive Web App
+
+- **Manifest** (`src/app/manifest.ts`, served at `/manifest.webmanifest`): name, short name, `start_url: "/"`, `display: "standalone"`, theme colour `#171717`, white background, and icons at 192 and 512px in both `any` and `maskable` versions (`public/icons/`; maskable ones keep the logo inside the 80% safe zone). `public/icons/icon.svg` is the source; the PNGs were rendered from it with `sharp`.
+- **iOS:** `src/app/apple-icon.png` (180px, no transparency) becomes the `apple-touch-icon`, and `appleWebApp` metadata in the root layout makes "Add to Home Screen" open full screen under the name "Resources".
+- **Service worker** (`public/sw.js`, registered in production only by `src/components/pwa/service-worker.tsx`, so development always gets fresh files). `/sw.js` is sent with `Cache-Control: no-store`, so updates reach people on their next visit.
+  - **Static assets** (`/_next/static/*`, which have content hashes in their names, plus `/icons` and `/images`): cache first.
+  - **Public pages:** network first, so people always get fresh listings; the last 30 pages opened are kept as an offline fallback.
+  - **Never cached:** everything under `/admin`, `/api` (admin and public data, uploads, auth) and `/invite`. Non-GET requests and other sites pass straight through.
+  - **Offline page:** `/offline` and the CSS/JS it needs are cached when the service worker installs. When a page can't load and there's no saved copy, the browser is sent to `/offline?from=<page>`; "Try again" goes back to that page. (A redirect rather than showing the offline HTML under the original URL, because Next.js would treat that as a different page and show a 404.)
+  - Bump `VERSION` in `sw.js` when the caching rules change; old caches are deleted when the new worker activates.
+- **Install App button** in the public header (`src/components/pwa/install-button.tsx`): appears only when the browser fires `beforeinstallprompt` (Chrome, Edge, Android), opens the browser's install dialog, then hides. Safari has no such prompt, so on iOS people use Share > Add to Home Screen.
+- **Checked** against a production build (`npm run build && npm start`): Lighthouse 11's PWA audit scores 100 (installable manifest, maskable icon, themed address bar, splash screen, viewport, content width; Lighthouse 12 removed the PWA category, so version 11 was used), Chrome reports no installability errors, and with the server stopped a visited public page still opens from cache while admin and unvisited pages show the offline page. Service workers need HTTPS, which Railway provides (and `localhost` is allowed).
+
 ## Security
 
 Checked item by item, and tested over HTTP against the running app (results in brackets).
