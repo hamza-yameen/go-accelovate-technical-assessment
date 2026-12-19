@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma/client";
 import { mappingFromFields } from "@/lib/card-mapping";
 import { toSnapshot } from "@/lib/survey-snapshot";
-import { requireAdmin } from "@/server/auth/session";
+import { logAction } from "@/server/audit/log";
+import { type CurrentAdmin, requireAdmin } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma-client";
 import type { SnapshotField } from "@/types/survey";
 import { surveyDraftSchema } from "@/validators/survey";
@@ -44,11 +45,22 @@ function refresh() {
   revalidatePath("/admin/survey", "layout");
 }
 
+// For actions that only have the id: looks up the title so the log line names the survey.
+async function logSurvey(
+  admin: CurrentAdmin,
+  action: "SURVEY_UNPUBLISHED" | "SURVEY_DELETED",
+  verb: string,
+  id: string,
+) {
+  const survey = await prisma.survey.findUnique({ where: { id }, select: { title: true } });
+  await logAction(admin, action, `${verb} survey "${survey?.title ?? id}"`, { type: "survey", id });
+}
+
 export async function saveSurvey(
   id: string | null,
   input: unknown,
 ): Promise<Result & { id?: string }> {
-  await requireAdmin("manageSurveys");
+  const admin = await requireAdmin("manageSurveys");
 
   const parsed = surveyDraftSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
@@ -58,6 +70,10 @@ export async function saveSurvey(
   if (!id) {
     const survey = await prisma.survey.create({
       data: { ...data, fields: { create: fields.map(createFieldData) } },
+    });
+    await logAction(admin, "SURVEY_CREATED", `Created survey "${survey.title}"`, {
+      type: "survey",
+      id: survey.id,
     });
     refresh();
     return { id: survey.id };
@@ -73,12 +89,16 @@ export async function saveSurvey(
       data: { ...data, fields: { create: fields.map(createFieldData) } },
     }),
   ]);
+  await logAction(admin, "SURVEY_UPDATED", `Edited survey "${details.title}"`, {
+    type: "survey",
+    id,
+  });
   refresh();
   return { id };
 }
 
 export async function publishSurvey(id: string): Promise<Result & { version?: number }> {
-  await requireAdmin("manageSurveys");
+  const admin = await requireAdmin("manageSurveys");
 
   const survey = await prisma.survey.findFirst({
     where: { id, archivedAt: null },
@@ -97,22 +117,32 @@ export async function publishSurvey(id: string): Promise<Result & { version?: nu
     prisma.surveyVersion.create({ data: { surveyId: id, version, fields: snapshot } }),
     prisma.survey.update({ where: { id }, data: { isPublished: true } }),
   ]);
+  await logAction(
+    admin,
+    "SURVEY_PUBLISHED",
+    `Published survey "${survey.title}" (version ${version})`,
+    {
+      type: "survey",
+      id,
+    },
+  );
   refresh();
   return { version };
 }
 
 export async function unpublishSurvey(id: string): Promise<Result> {
-  await requireAdmin("manageSurveys");
+  const admin = await requireAdmin("manageSurveys");
   const { count } = await prisma.survey.updateMany({
     where: { id, archivedAt: null },
     data: { isPublished: false },
   });
+  if (count) await logSurvey(admin, "SURVEY_UNPUBLISHED", "Unpublished", id);
   refresh();
   return count ? {} : NOT_FOUND;
 }
 
 export async function duplicateSurvey(id: string): Promise<Result> {
-  await requireAdmin("manageSurveys");
+  const admin = await requireAdmin("manageSurveys");
 
   const source = await prisma.survey.findFirst({
     where: { id, archivedAt: null },
@@ -120,7 +150,7 @@ export async function duplicateSurvey(id: string): Promise<Result> {
   });
   if (!source) return NOT_FOUND;
 
-  await prisma.survey.create({
+  const copy = await prisma.survey.create({
     data: {
       title: `${source.title} (copy)`,
       intro: source.intro,
@@ -130,16 +160,21 @@ export async function duplicateSurvey(id: string): Promise<Result> {
       fields: { create: source.fields.map(createFieldData) },
     },
   });
+  await logAction(admin, "SURVEY_DUPLICATED", `Duplicated survey "${source.title}"`, {
+    type: "survey",
+    id: copy.id,
+  });
   refresh();
   return {};
 }
 
 export async function deleteSurvey(id: string): Promise<Result> {
-  await requireAdmin("manageSurveys");
+  const admin = await requireAdmin("manageSurveys");
   const { count } = await prisma.survey.updateMany({
     where: { id, archivedAt: null },
     data: { archivedAt: new Date(), isPublished: false },
   });
+  if (count) await logSurvey(admin, "SURVEY_DELETED", "Deleted", id);
   refresh();
   return count ? {} : NOT_FOUND;
 }

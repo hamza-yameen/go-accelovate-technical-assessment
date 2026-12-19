@@ -2,6 +2,7 @@ import "server-only";
 import { hash, verify } from "@node-rs/argon2";
 import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import { logAction } from "@/server/audit/log";
 import { prisma } from "@/server/db/prisma-client";
 import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { loginSchema } from "@/validators/auth";
@@ -41,6 +42,27 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
+  events: {
+    async signIn({ user }) {
+      if (user.id && user.email) {
+        await logAction(
+          { id: user.id, name: user.name ?? user.email, email: user.email },
+          "SIGNED_IN",
+          "Signed in",
+        );
+      }
+    },
+    async signOut(message) {
+      const token = "token" in message ? message.token : null;
+      if (token?.sub && token.email) {
+        await logAction(
+          { id: token.sub, name: token.name ?? token.email, email: token.email },
+          "SIGNED_OUT",
+          "Signed out",
+        );
+      }
+    },
+  },
   callbacks: {
     session({ session, token }) {
       if (token.sub) session.user.id = token.sub;

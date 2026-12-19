@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { acceptInviteSchema, blockedChange, inviteState } from "@/validators/admins";
+import {
+  acceptInviteSchema,
+  blockedChange,
+  expiryLabel,
+  inviteExpiryHours,
+  inviteState,
+} from "@/validators/admins";
 
 describe("inviteState", () => {
   const now = new Date("2026-12-18T12:00:00Z");
@@ -58,5 +64,22 @@ describe("acceptInviteSchema", () => {
     expect(
       acceptInviteSchema.safeParse({ ...ok, password: "short", confirmPassword: "short" }).success,
     ).toBe(false);
+  });
+});
+
+describe("invite expiry", () => {
+  it("reads INVITE_EXPIRY_HOURS and falls back to 48 for missing or bad values", () => {
+    expect(inviteExpiryHours("72")).toBe(72);
+    expect(inviteExpiryHours(undefined)).toBe(48);
+    expect(inviteExpiryHours("abc")).toBe(48);
+    expect(inviteExpiryHours("0")).toBe(48);
+    expect(inviteExpiryHours("1.5")).toBe(48);
+  });
+
+  it("shows whole days as days and the rest as hours", () => {
+    expect(expiryLabel(48)).toBe("2 days");
+    expect(expiryLabel(24)).toBe("1 day");
+    expect(expiryLabel(36)).toBe("36 hours");
+    expect(expiryLabel(1)).toBe("1 hour");
   });
 });

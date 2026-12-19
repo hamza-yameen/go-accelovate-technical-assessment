@@ -7,6 +7,7 @@ import {
   LogOutIcon,
   MapPinIcon,
   MenuIcon,
+  ScrollTextIcon,
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ const NAV: { href: string; label: string; icon: LucideIcon; permission: Permissi
   { href: "/admin/survey", label: "Survey", icon: ClipboardListIcon, permission: "manageSurveys" },
   { href: "/admin/resources", label: "Resources", icon: MapPinIcon, permission: "manageResources" },
   { href: "/admin/admins", label: "Admins", icon: UsersIcon, permission: "manageAdmins" },
+  { href: "/admin/logs", label: "Logs", icon: ScrollTextIcon, permission: "viewAuditLog" },
 ];
 
 type ShellAdmin = { name: string; email: string; role: AdminRole };

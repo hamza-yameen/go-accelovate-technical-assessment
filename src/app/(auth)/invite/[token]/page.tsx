@@ -7,7 +7,7 @@ import { LoadingState } from "@/components/common/loading-state";
 import { buttonVariants } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/config/roles";
 import { findInvitation } from "@/server/admins/invitations";
-import { inviteState } from "@/validators/admins";
+import { expiryLabel, inviteExpiryHours, inviteState } from "@/validators/admins";
 
 export const metadata = { title: "Accept invitation · Admin" };
 
@@ -37,7 +37,7 @@ const MESSAGES = {
   },
   expired: {
     title: "This invitation has expired",
-    text: "Invitations work for 7 days. Ask an admin to send you a new one.",
+    text: `Invitations work for ${expiryLabel(inviteExpiryHours())}. Ask an admin to send you a new one.`,
   },
   used: {
     title: "This invitation has already been used",
