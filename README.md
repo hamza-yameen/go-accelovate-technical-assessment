@@ -1,6 +1,13 @@
 # Resource Directory
 
-Next.js 16 · Prisma 7 · PostgreSQL · Railway
+A searchable public directory of local health practices and services, filled by a public survey and managed in an admin portal.
+
+- **Public site:** a home page that lists active resources (cards or list, search, category filter, A–Z / Z–A sort, nearest or farthest from "My location", a new random order every day, 10 per page on the server) with a "Read more" drawer showing every survey answer; public survey forms at `/survey/[id]`; an offline page; installable as a PWA.
+- **Admin portal** (`/admin`): dashboard with PostHog sessions and a category bar chart; survey builder with versioning and live preview; review and approve responses, which publishes them as resources; manage resources (edit, activate or inactivate, delete); manage admins with email invitations; in-app notifications; an audit log of admin actions.
+
+**Stack:** Next.js 16 (App Router, TypeScript strict), PostgreSQL with Prisma 7, Auth.js (credentials), Nodemailer, PostHog, Tailwind CSS + shadcn/ui, Recharts, a Railway bucket for images, deployed to Railway by GitHub Actions.
+
+**Demo sign-in** after seeding: `superadmin@example.com` (super admin) or `sarah.admin@example.com`, `david.admin@example.com`, `maria.admin@example.com` (admins), all with the seed password (see _Seed_ below).
 
 ## Local setup
 
@@ -13,17 +20,48 @@ npm run db:setup        # apply migrations + seed: empty DB to working demo (saf
 npm run dev
 ```
 
+Open http://localhost:3000 (public site) and http://localhost:3000/admin/login.
+
+## Environment variables
+
+Every variable is listed in `.env.example`. Locally they go in `.env` (git-ignored); on Railway they are set per environment on the app service.
+
+| Variable                                                                            | Required              | What it is                                                                                      |
+| ----------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                                      | yes                   | PostgreSQL connection string. On Railway: `${{Postgres.DATABASE_URL}}` (private network).       |
+| `AUTH_SECRET`                                                                       | yes                   | Signs session cookies. Generate with `openssl rand -base64 48`, different per environment.      |
+| `AUTH_URL`                                                                          | yes                   | The site's own URL (e.g. `https://….up.railway.app`), used by Auth.js.                          |
+| `APP_URL`                                                                           | yes                   | The site's URL used to build links in emails (invites, "Review response").                      |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`                     | for email             | Nodemailer SMTP settings. Without `SMTP_HOST` emails are printed to the server log instead.     |
+| `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`                               | for analytics         | PostHog public project key (`phc_…`) and ingestion host. Public by design; reaches the browser. |
+| `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`                                    | for the sessions card | PostHog personal API key (`phx_…`, Query: Read) and project id. Server only.                    |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | for images            | Railway bucket (S3-compatible) credentials, from the bucket's Credentials tab.                  |
+| `GEOCODER_URL`, `GEOCODER_USER_AGENT`                                               | yes                   | Nominatim base URL and a real User-Agent (Nominatim refuses placeholders).                      |
+| `INVITE_EXPIRY_HOURS`                                                               | no                    | How long an invitation link works, 1–720 hours. Default 48.                                     |
+| `DIRECTORY_TIME_ZONE`                                                               | no                    | Time zone whose midnight starts the daily random order. Default `America/New_York`.             |
+| `DAILY_SEED_SALT`                                                                   | no                    | Optional secret mixed into the daily order so it can't be predicted from the date.              |
+
 ## Scripts
 
-| Script                                 | What it does                                        |
-| -------------------------------------- | --------------------------------------------------- |
-| `dev` / `build` / `start`              | Next.js                                             |
-| `lint` / `typecheck` / `test`          | ESLint, `tsc` (after `next typegen`), Vitest        |
-| `db:up`                                | Start Postgres from `docker-compose.yml`            |
-| `db:migrate` / `db:deploy` / `db:seed` | Prisma migrate dev / migrate deploy / seed          |
-| `db:setup`                             | Migrate deploy, then seed (one-command demo)        |
-| `db:rebuild-resources`                 | Rebuild every resource's card text from its answers |
-| `db:reset`                             | Drop, re-apply all migrations, then seed            |
+| Script                                    | What it does                                                |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `dev` / `build` / `start`                 | Next.js                                                     |
+| `lint` / `typecheck` / `test`             | ESLint, `tsc` (after `next typegen`), Vitest                |
+| `db:up`                                   | Start Postgres from `docker-compose.yml`                    |
+| `db:migrate` / `db:deploy` / `db:seed`    | Prisma migrate dev / migrate deploy / seed                  |
+| `db:setup`                                | Migrate deploy, then seed (one-command demo)                |
+| `db:rebuild-resources`                    | Rebuild every resource's card text from its answers         |
+| `db:reset`                                | Drop, re-apply all migrations, then seed                    |
+| `db:status` / `db:generate` / `db:studio` | Migration status / regenerate Prisma client / Prisma Studio |
+| `format` / `format:check`                 | Prettier write / check                                      |
+
+**Migrations.** Change `prisma/schema.prisma`, then `npm run db:migrate -- --name <what_changed>` creates and applies a migration locally. Deployed databases only ever run `npm run db:deploy` (`prisma migrate deploy`), which the deploy workflows do automatically.
+
+**Seed.** `npm run db:seed` (or `db:setup` on an empty database). To seed a Railway database from your machine: `DATABASE_URL="<that environment's public database URL>" npm run db:seed`. Safe to re-run.
+
+**Tests.** `npm test` runs the Vitest unit tests in `tests/` (validators, survey answers and builder rules, card text, daily order and distance, open/closed hours, dashboard filters, invite rules, email templates, audit labels). CI runs them on every pull request and before every deploy.
+
+**CI/CD.** See _Branches and CI/CD_ below: open a pull request (checks run), merge into `dev` to deploy the development environment, then a pull request from `dev` into `test` to deploy the test environment.
 
 Commit messages follow Conventional Commits: checked locally by a husky `commit-msg` hook (installed by `npm install`) and again in CI.
 
@@ -40,19 +78,37 @@ Enforced by ESLint as errors, so CI fails on any of them:
 
 ## Libraries and why
 
-| Library                             | Why                                                                                                                                                                                                                                                      |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tailwind CSS + shadcn/ui            | The whole UI kit. shadcn copies components into `src/components/ui`, so we own the code and add no runtime UI framework.                                                                                                                                 |
-| Recharts                            | Dashboard bar chart only. No other charting or UI libraries.                                                                                                                                                                                             |
-| `posthog-js`                        | PostHog's browser SDK for page views, sessions and the category event on the public site. The dashboard calls PostHog's query API with plain `fetch`, so there is no server SDK.                                                                         |
-| Zod                                 | One schema validates untrusted input (forms, API bodies, query params, env) at runtime **and** gives the TypeScript type via `z.infer`, so client and server share one source of truth in `src/validators/`. TypeScript alone checks nothing at runtime. |
-| Prisma                              | Typed DB access and migrations.                                                                                                                                                                                                                          |
-| Vitest                              | Test runner: fast, native ESM + TypeScript, Jest-compatible API, no Babel setup.                                                                                                                                                                         |
-| `@node-rs/argon2`                   | Admin password hashing. Argon2id is the OWASP-recommended algorithm; this package ships prebuilt binaries, so no `node-gyp` build on CI or Railway.                                                                                                      |
-| Auth.js (NextAuth v5)               | Admin sign-in with email and password (Credentials provider, JWT session cookie). Pinned to `5.0.0-beta.32`, the release that supports Next 16.                                                                                                          |
-| Prettier, ESLint, commitlint, husky | Formatting, code rules, commit message rules, local Git hook.                                                                                                                                                                                            |
+| Library                                                                        | Why                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tailwind CSS + shadcn/ui                                                       | The whole UI kit. shadcn copies components into `src/components/ui`, so we own the code and add no runtime UI framework.                                                                                                                                 |
+| Recharts                                                                       | Dashboard bar chart only. No other charting or UI libraries.                                                                                                                                                                                             |
+| `posthog-js`                                                                   | PostHog's browser SDK for page views, sessions and the category event on the public site. The dashboard calls PostHog's query API with plain `fetch`, so there is no server SDK.                                                                         |
+| Zod                                                                            | One schema validates untrusted input (forms, API bodies, query params, env) at runtime **and** gives the TypeScript type via `z.infer`, so client and server share one source of truth in `src/validators/`. TypeScript alone checks nothing at runtime. |
+| Prisma                                                                         | Typed DB access and migrations.                                                                                                                                                                                                                          |
+| Vitest                                                                         | Test runner: fast, native ESM + TypeScript, Jest-compatible API, no Babel setup.                                                                                                                                                                         |
+| `@node-rs/argon2`                                                              | Admin password hashing. Argon2id is the OWASP-recommended algorithm; this package ships prebuilt binaries, so no `node-gyp` build on CI or Railway.                                                                                                      |
+| Auth.js (NextAuth v5)                                                          | Admin sign-in with email and password (Credentials provider, JWT session cookie). Pinned to `5.0.0-beta.32`, the release that supports Next 16.                                                                                                          |
+| Prettier, ESLint, commitlint, husky                                            | Formatting, code rules, commit message rules, local Git hook.                                                                                                                                                                                            |
+| `@prisma/adapter-pg`                                                           | Prisma 7's driver adapter for PostgreSQL (Prisma 7 connects through an adapter instead of its own engine).                                                                                                                                               |
+| `nodemailer`                                                                   | Sending invitation and notification emails over SMTP, as the brief requires.                                                                                                                                                                             |
+| `@aws-sdk/client-s3`                                                           | Talks to the Railway bucket, which is S3-compatible. Only the S3 client package, not the whole AWS SDK.                                                                                                                                                  |
+| `@base-ui/react`, `class-variance-authority`, `tw-animate-css`, `lucide-react` | What shadcn/ui components are built on: unstyled accessible primitives, variant classes, Tailwind animations, and the icon set. They come with shadcn, not as a separate UI library.                                                                     |
+| `server-only`                                                                  | Makes the build fail if server code (database, secrets) is ever imported into a browser bundle.                                                                                                                                                          |
+| `tsx`, `dotenv`                                                                | Run the TypeScript seed and maintenance scripts, and load `.env` for Prisma's config.                                                                                                                                                                    |
 
-## Data model decisions
+## Architecture decisions and assumptions
+
+Where each required decision is explained:
+
+| Decision               | Short answer                                                                               | Details below             |
+| ---------------------- | ------------------------------------------------------------------------------------------ | ------------------------- |
+| Daily random order     | md5 of the resource id plus today's date as a seed; stable all day, new order at midnight  | _Public home page_        |
+| Geocoding and distance | OpenStreetMap Nominatim at approval time; Haversine distance on the server, before paging  | _Geocoding_, _Distance_   |
+| Analytics source       | Category chart from our own events table, sessions card from the PostHog API (server only) | _Analytics and dashboard_ |
+| Image storage          | Private Railway bucket (S3-compatible), uploaded when picked, served through `/api/files`  | _Image storage_           |
+| Survey versioning      | Each publish freezes a JSON snapshot; responses point at the version they answered         | _Survey versioning_       |
+
+**Assumptions:** one survey feeds the directory at a time (the card mapping is per survey); categories come from the survey's category options; distances are in miles; all sample data is fictional; one Railway instance per environment (the rate limiter is in memory).
 
 **Survey versioning.** Every publish writes a `SurveyVersion` row holding a frozen JSON snapshot of the fields (with options). Each `SurveyResponse` stores its `answers` keyed by the field's stable `key` and points at the `versionId` it was submitted against. The "Read more" view renders a response from that snapshot, not from the live `SurveyField` rows, so editing, reordering or deleting fields later never corrupts or relabels old responses.
 
@@ -78,11 +134,25 @@ Enforced by ESLint as errors, so CI fails on any of them:
 | Phone                     | `phone`                                                        |                                              |
 | Website                   | `website`                                                      |                                              |
 | Hours                     | `hoursStartDay`–`hoursEndDay`, `hoursStartTime`–`hoursEndTime` | Four roles: start/end day, start/end time    |
+| Hours: time zone          | `timeZone`                                                     | Used for "Open now / Closed"                 |
 | Age range                 | `ageRange`                                                     |                                              |
 | Average wait              | `averageWait`                                                  |                                              |
 | Image                     | `image`                                                        | Image fields only; default image when empty  |
 
 Every other role holds one field. Section headings and the terms field can't have a role. The server rejects a draft that breaks these rules.
+
+**Read more mapping.** "Read more" needs no mapping: it shows **every** answer (including the card fields), in form order, grouped under the survey's own `SECTION_HEADING` fields, from the version the response answered (`getResourceDetails` in `src/server/directory/resources.ts`). Fields an admin adds later appear without a code change.
+
+| Section (seeded heading)          | Shows                                                                                                                            |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Practice and Provider Information | practice and provider name, gender, all categories, all specialties, address, phone, website, hours, time zone, age range, image |
+| New Patients and Appointments     | accepting new patients, online scheduling, new-patient availability, same-day appointments, average wait                         |
+| Insurance                         | accepted insurance plans                                                                                                         |
+| Languages                         | languages spoken                                                                                                                 |
+| Services and Capabilities         | services offered and capabilities                                                                                                |
+| Additional Information            | anything else the practice added                                                                                                 |
+
+Rules: empty and N/A answers both show as "Not provided"; "Other (please specify)" shows the typed text; the image shows the uploaded photo or the default image; the terms checkbox is left out; fields before the first heading go in an untitled section.
 
 **Seed.** `npm run db:setup` runs on an empty database. It creates one super admin and three admins from `prisma/seed/data/admins.ts` (password `Admin@12345`, stored as an Argon2id hash), the 5 categories, the Appendix A survey (published as version 1, with 7 section headings and 28 answer fields; item 28's terms text lives in `Survey.termsText`), 12 approved sample resources with coordinates filled in, and 2 pending responses to try the approval flow. All data is fictional. Every write is an upsert that never overwrites, so re-seeding is safe and keeps admin edits.
 
@@ -110,7 +180,7 @@ Every other role holds one field. Section headings and the terms field can't hav
 - **Admin edit** uses the same control. Replacing or removing the image deletes the old file once the change is saved.
 - Both upload endpoints are rate limited per IP (20 per 10 minutes). Images uploaded but never submitted stay in the bucket (see the `shortcut:` note in `src/app/api/uploads/route.ts`).
 
-**Reviewing responses.** `/admin/survey/responses` lists responses with server-side pagination (10 per page), a status filter and a search over the text of every answer (raw SQL `answers::text ILIKE`, with `%` and `_` escaped). The detail page renders a response from the `SurveyVersion` it was submitted against, grouped by its section headings, so later survey edits never change how an old response reads. Approve and Reject take an optional note and record the reviewer and time. Only `PENDING` responses can be reviewed; a rejected response can't be approved later.
+**Reviewing responses.** `/admin/survey/responses` lists responses with server-side pagination (10 per page), a status filter and a search over the text of every answer (Prisma loads the matching responses' answers and filters them in code; fine for the expected volume, and it keeps raw SQL out of the app). The detail page renders a response from the `SurveyVersion` it was submitted against, grouped by its section headings, so later survey edits never change how an old response reads. Approve and Reject take an optional note and record the reviewer and time. Only `PENDING` responses can be reviewed; a rejected response can't be approved later.
 
 **Approving** (`src/server/responses/actions.ts`):
 
@@ -162,10 +232,10 @@ with angles in radians. It is accurate to about 0.5% (the Earth is not a perfect
 - **PostHog on the public site.** `PostHogInit` (`src/components/analytics/posthog-init.tsx`) sits in the public layout only, so admin pages aren't tracked. It starts `posthog-js` with the public project key (`NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`) and records a page view on every navigation; PostHog groups them into sessions itself. Without a key it does nothing.
 - **Category event.** Picking a category in the home page filter sends `category_selected` (`{ category, source: "filter" }`) to PostHog, and also posts the category name to `POST /api/events`. That route accepts only names of real categories, is rate limited (60 a minute per IP) and stores one `AnalyticsEvent` row (`name`, `category`, `createdAt`).
 - **Where the dashboard reads from: both, for different reasons.**
-  - **Category chart: our own `AnalyticsEvent` table.** Filtering by year, month, day or range is one indexed Prisma `groupBy` on `createdAt`, it needs no private key, it works when PostHog is down or blocked by an ad blocker in the admin's browser, and it can list categories nobody used (count 0), which PostHog can't, since it only knows events that happened. Ad blockers can also stop the visitor's PostHog event; our own request to the same site is blocked much less often.
+  - **Category chart: our own `AnalyticsEvent` table.** Filtering by year, month or day is one indexed Prisma `groupBy` on `createdAt`, it needs no private key, it works when PostHog is down or blocked by an ad blocker in the admin's browser, and it can list categories nobody used (count 0), which PostHog can't, since it only knows events that happened. Ad blockers can also stop the visitor's PostHog event; our own request to the same site is blocked much less often.
   - **Website sessions card: the PostHog query API**, because sessions are what PostHog measures and we don't track them ourselves. `countSessions` (`src/server/analytics/posthog.ts`) runs a HogQL query (`count(DISTINCT $session_id)` in the selected dates) on the server with `POSTHOG_PERSONAL_API_KEY` and `POSTHOG_PROJECT_ID`. Those variables have no `NEXT_PUBLIC_` prefix and the file is `server-only`, so the private key never reaches the browser. The query goes to the app host (`us.posthog.com`), derived from the ingestion host.
 - **When PostHog is not reachable** (no key, bad key, error or slower than 8 seconds) the sessions card shows "—" and "PostHog is unavailable right now", and the error is logged. The card loads in its own `Suspense`, so a slow PostHog never holds up the rest of the dashboard.
-- **Filters:** Year, Month (with a year) or a single Date, kept in the URL by a plain GET form. If a date is set it wins over year and month; with none it shows all time. Invalid values are ignored (`parseFilters`/`dateRange` in `src/validators/dashboard.ts`). Days run midnight to midnight UTC, the same as PostHog's timestamps.
+- **Filters:** Year, Month (with a year) or a single Date, kept in the URL and applied as soon as they change. If a date is set it wins over year and month; with none it shows all time. Invalid values are ignored (`parseFilters`/`dateRange` in `src/validators/dashboard.ts`). Days run midnight to midnight UTC, the same as PostHog's timestamps.
 - **The page:** stat cards for website sessions (in the selected dates), total resources (with how many are active), pending responses and total admins (current totals); then a horizontal Recharts bar chart of every category, most used at the top, with "Most used" and "Least used" called out and a "Show as a table" view for screen readers and exact numbers.
 
 **Admins and invitations** (`/admin/admins`, super admins only; `src/server/admins/actions.ts`).
@@ -247,7 +317,7 @@ Every public and admin page (home in card and list view, survey list and form, l
 
 ## Branches and CI/CD
 
-Railway has one project with two environments, `development` and `test`, each with its own PostgreSQL, app service and variables. Branch `dev` deploys to `development`, branch `test` deploys to `test`.
+Railway has one project with two environments, each with its own PostgreSQL, app service and variables: the development environment (named `production` in Railway, service `web`), deployed from branch `dev`, and `test` (service `web-app`), deployed from branch `test`.
 
 - `ci.yml` runs on every pull request: commitlint on the commits, Prettier check, lint, type-check, tests, build.
 - `pr-title.yml` checks every pull request title with commitlint too. Release pull requests from `dev` or `test` that still have GitHub's default title ("Dev", "Test") are renamed to `chore(release): merge dev into test` first; any other title must already follow the format.
@@ -271,19 +341,104 @@ The Railway environment and app service names are set at the top of each deploy 
 ## Structure
 
 ```
-.github/workflows/        ci.yml, pr-title.yml, deploy-dev.yml, deploy-test.yml
-prisma/                   schema.prisma, migrations/, seed/ (index.ts + seeders, data/)
-public/                   icons/, images/, sw.js
+.github/workflows/
+  ci.yml                       checks on every pull request: commitlint, Prettier, lint, type-check, tests, build
+  pr-title.yml                 lints pull request titles; names release PRs (dev→test, test→main)
+  deploy-dev.yml               push to dev: checks, migrate, deploy to the development environment
+  deploy-test.yml              push to test: checks, migrate, deploy to the test environment
+prisma/
+  schema.prisma                data model: admins, invitations, notifications, surveys, versions, responses, resources, categories, analytics events, audit log
+  migrations/                  SQL migrations applied by `prisma migrate deploy`
+  seed/index.ts                seed entry: admins, categories, the Appendix A survey, sample responses and resources
+  seed/data/                   seed data: admins.ts, survey.ts (Appendix A fields), resources.ts (fictional practices)
+  rebuild-resources.ts         rebuilds every resource's card text from its stored answers
+public/
+  icons/                       PWA icons (192/512, any + maskable) and the logo SVG
+  images/default-resource.svg  image shown when a resource has none
+  sw.js                        service worker: static cache, offline page, never caches admin or API
 src/
-  proxy.ts                fast redirect for /admin (real auth checks live in server code)
-  app/                    (public)/, (auth)/, admin/(protected)/, api/, offline/
-  components/             ui/ (shadcn), common/ (data table, pagination, confirm dialog, empty/loading/error states), layout/ (admin shell, notification bell), auth/, directory/, survey-form/, survey-builder/, charts/
-  server/                 db/, auth/, audit/ (admin action log), surveys/ (builder and submit actions), storage/ (S3 bucket client and image uploads), security/ (rate limit), services/, repositories/, email/, geocoding/, analytics/
-  validators/             Zod schemas shared by client and server
-  config/                 roles.ts: permissions per role; field-types.ts: field types and display roles
-  hooks/ lib/ types/
-  generated/prisma/       Prisma client output (git-ignored)
-tests/
+  proxy.ts                     redirects signed-out visitors away from /admin (real checks are in server code)
+  app/                         Next.js App Router
+    layout.tsx                 root layout: fonts, metadata, theme colour, service worker registration
+    manifest.ts                web app manifest
+    favicon.ico, icon.svg, apple-icon.png   site and home-screen icons
+    forbidden.tsx              page for admins without permission
+    offline/                   friendly offline page
+    (public)/                  public site: header, footer, PostHog
+      page.tsx                 home page: the resource directory
+      survey/                  list of published surveys and the public form at /survey/[id]
+    (auth)/                    sign-in page (/admin/login) and invitation page (/invite/[token])
+    admin/(protected)/         admin portal, behind requireAdmin()
+      layout.tsx               admin shell: sidebar, notification bell
+      dashboard/               analytics: stat cards, category chart, filters
+      survey/                  survey list, builder (/new, /[id]), responses list and detail
+      resources/               resources list and edit page
+      admins/                  admins list, invite form, edit page
+      logs/                    audit log of admin actions
+    api/
+      auth/[...nextauth]/      Auth.js endpoints
+      admin/me/                current admin (example protected API)
+      public/resources/        public directory API: list and /[id] Read more data
+      uploads/                 image upload (POST) and remove (DELETE /[key])
+      files/[...path]/         serves images from the bucket
+      events/                  stores "category used" events
+  components/
+    ui/                        shadcn/ui components (button, input, select, sheet, table, …)
+    common/                    shared pieces: data table, filter bar, pagination, confirm dialog, page header, empty/loading/error states
+    layout/                    admin shell and notification bell
+    directory/                 home page: controls, results, resource card, Read more drawer
+    survey-form/               dynamic form renderer, field inputs, image upload
+    survey-builder/            survey editor, field editor, row actions, tabs
+    responses/                 review panel and status badge
+    resources/                 resource row actions
+    admins/                    invite form, edit form, row actions
+    auth/                      login and accept-invite forms
+    dashboard/                 category chart and dashboard filters
+    analytics/                 PostHog start-up on the public site
+    pwa/                       service worker registration, install button, offline retry
+  server/                      server-only code
+    db/prisma-client.ts        the Prisma client
+    auth/                      Auth.js config, login/logout actions, requireAdmin() session checks
+    admins/                    admin and invitation actions, token helpers
+    surveys/                   builder actions and public survey submission
+    responses/                 approve and reject
+    resources/                 edit, activate/inactivate, delete, cache invalidation
+    directory/                 home page queries: filter, daily order, distance, Read more
+    services/resource-display.ts  builds card text from answers through the card mapping
+    notifications/             in-app notifications and admin emails
+    email/                     Nodemailer transport, send functions, templates/
+    storage/                   S3 bucket client, image save/read/delete, upload checks
+    geocoding/geocode.ts       Nominatim address lookup
+    analytics/                 category usage query and PostHog sessions query
+    audit/log.ts               writes audit log rows
+    security/rate-limit.ts     per-IP rate limiter
+  validators/                  Zod schemas for every input, shared by client and server
+  config/                      roles.ts (permissions), field-types.ts (field types, display roles), audit.ts (log labels)
+  lib/                         small shared helpers: card mapping, survey snapshot, daily order and distance, analytics, cn()
+  types/survey.ts              survey, field, answer and card mapping types
+  generated/prisma/            Prisma client output (git-ignored)
+tests/                         Vitest unit tests
+docker-compose.yml             local PostgreSQL
+prisma.config.ts               Prisma config: schema, migrations, seed command
+next.config.ts                 Next.js config: cache components, sw.js headers, /admin redirect
+eslint.config.mjs              lint rules, including kebab-case files and no `any`
+commitlint.config.mjs          Conventional Commits rules
+.env.example                   every environment variable, with placeholders
 ```
 
 All file and folder names are kebab-case, except Next.js reserved files.
+
+## What was left out and why
+
+| Left out                                       | Why                                                                                                                                                                                     |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drag-and-drop field ordering (bonus)           | Up and down buttons do the job and are keyboard and touch friendly; drag and drop would need an extra library for accessible behaviour.                                                 |
+| Dockerfile for the app (bonus)                 | Railway builds the app directly; Docker is used only for local PostgreSQL (`docker-compose.yml`).                                                                                       |
+| Cleanup of images uploaded but never submitted | Images upload before the form is sent, so abandoned forms leave files behind. A scheduled cleanup job is the fix if storage grows (`shortcut:` note in `src/app/api/uploads/route.ts`). |
+| Shared rate limiter (Redis or Postgres)        | The limiter is in memory, which is correct for one instance per environment. It needs moving if the app scales out (`shortcut:` in `src/server/security/rate-limit.ts`).                |
+| Time zones in dashboard filters                | Days run midnight to midnight UTC, the same as PostHog. Using the directory's time zone is a small change if admins need it (`shortcut:` in `src/validators/dashboard.ts`).             |
+| Dashboard date range                           | Year, month and a single date cover the brief; a From/To range was removed to keep the filters simple.                                                                                  |
+| Audit log retention and search                 | Rows are never pruned and the page filters by action and admin only; enough for this scale.                                                                                             |
+| Real-time notifications                        | The bell refreshes on navigation instead of pushing live updates; websockets weren't worth it for an admin tool.                                                                        |
+| List of pending invitations                    | Invitations are sent and accepted, but not listed or revoked in the UI; an unused link simply expires.                                                                                  |
+| End-to-end tests                               | Unit tests cover the logic; the main flows were checked by hand and with scripted browser runs instead of a committed e2e suite.                                                        |
