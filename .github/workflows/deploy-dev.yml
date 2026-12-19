@@ -21,13 +21,13 @@ jobs:
           cache: npm
       - run: npm ci
         env:
-          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DEVELOPMENT_DATABASE_URL }}
       - name: Migrate database
         run: npx prisma migrate deploy
         env:
           # public URL: Actions runs outside Railway's private network
-          DATABASE_URL: ${{ secrets.DEV_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.DEVELOPMENT_DATABASE_URL }}
       - name: Deploy to Railway
         run: npx --yes @railway/cli up --ci --service "${{ vars.RAILWAY_SERVICE }}" --environment development
         env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_DEV_TOKEN }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_DEVELOPMENT_TOKEN }}
