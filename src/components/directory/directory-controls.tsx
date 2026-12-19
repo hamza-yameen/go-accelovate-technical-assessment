@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { captureEvent } from "@/lib/analytics";
+import { trackCategory } from "@/lib/analytics";
 import type { Sort } from "@/validators/directory";
 
 type Location = { lat: number; lng: number } | null;
@@ -63,7 +63,7 @@ export function DirectoryControls({
 
   const chooseCategory = (id: string) => {
     const name = categories.find((c) => c.id === id)?.name;
-    if (name) captureEvent("category_selected", { category: name, source: "filter" });
+    if (name) trackCategory(name, "filter");
     go({ ...current, category: id });
   };
 

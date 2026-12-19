@@ -1,9 +1,11 @@
 import { BookOpenIcon } from "lucide-react";
 import Link from "next/link";
+import { PostHogInit } from "@/components/analytics/posthog-init";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-1 flex-col">
+      <PostHogInit />
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

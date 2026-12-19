@@ -1,6 +1,11 @@
-// Sends an event to PostHog once it is set up (the analytics step adds the script).
-// Until then window.posthog doesn't exist and this does nothing.
-export function captureEvent(name: string, properties: Record<string, unknown>) {
-  const posthog = (window as { posthog?: { capture: (n: string, p: object) => void } }).posthog;
-  posthog?.capture(name, properties);
+import posthog from "posthog-js";
+
+export function trackCategory(category: string, source: string) {
+  if (posthog.__loaded) posthog.capture("category_selected", { category, source });
+  fetch("/api/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category }),
+    keepalive: true,
+  }).catch(() => { });
 }
