@@ -53,6 +53,7 @@ async function Invite({ params }: Pick<PageProps<"/invite/[token]">, "params">) 
 
   if (state !== "valid" || !invite) {
     const message = MESSAGES[state === "valid" ? "invalid" : state];
+
     return (
       <div className="space-y-4 rounded-xl border p-6 text-center">
         <h2 className="font-medium">{message.title}</h2>
