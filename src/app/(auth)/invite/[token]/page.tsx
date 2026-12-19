@@ -67,6 +67,7 @@ async function Invite({ params }: Pick<PageProps<"/invite/[token]">, "params">) 
     );
   }
 
+
   return (
     <div className="space-y-4">
       <p className="text-center text-sm">
