@@ -1,13 +1,13 @@
 import { MapPinIcon } from "lucide-react";
 import { Suspense } from "react";
 import { DataTable } from "@/components/common/data-table";
+import { FilterBar } from "@/components/common/filter-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadingState } from "@/components/common/loading-state";
 import { PageHeader } from "@/components/common/page-header";
 import { Pagination } from "@/components/common/pagination";
 import { ResourceRowActions } from "@/components/resources/resource-row-actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -62,8 +62,12 @@ async function Resources({ searchParams }: Pick<PageProps<"/admin/resources">, "
 
   return (
     <div className="space-y-4">
-      <form className="flex flex-wrap items-end gap-3" role="search">
-        <div className="min-w-0 flex-1 space-y-2 sm:max-w-xs">
+      <FilterBar
+        action="/admin/resources"
+        active={filtered}
+        className="sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+      >
+        <div className="space-y-2 sm:col-span-2 lg:col-span-1">
           <Label htmlFor="q">Search</Label>
           <Input
             id="q"
@@ -71,11 +75,12 @@ async function Resources({ searchParams }: Pick<PageProps<"/admin/resources">, "
             type="search"
             defaultValue={q}
             placeholder="Name, category or address"
+            className="bg-background"
           />
         </div>
-        <div className="min-w-0 space-y-2">
+        <div className="space-y-2">
           <Label htmlFor="category">Category</Label>
-          <NativeSelect id="category" name="category" defaultValue={category}>
+          <NativeSelect id="category" name="category" defaultValue={category} className="w-full">
             <NativeSelectOption value="">All categories</NativeSelectOption>
             {categories.map((c) => (
               <NativeSelectOption key={c.id} value={c.id}>
@@ -86,16 +91,13 @@ async function Resources({ searchParams }: Pick<PageProps<"/admin/resources">, "
         </div>
         <div className="space-y-2">
           <Label htmlFor="status">Status</Label>
-          <NativeSelect id="status" name="status" defaultValue={status}>
+          <NativeSelect id="status" name="status" defaultValue={status} className="w-full">
             <NativeSelectOption value="">All</NativeSelectOption>
             <NativeSelectOption value="active">Active</NativeSelectOption>
             <NativeSelectOption value="inactive">Inactive</NativeSelectOption>
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline" className="min-h-11">
-          Apply
-        </Button>
-      </form>
+      </FilterBar>
 
       <DataTable
         caption="Resources"
