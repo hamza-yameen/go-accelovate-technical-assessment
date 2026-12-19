@@ -7,6 +7,13 @@ A searchable public directory of local health practices and services, filled by 
 
 **Stack:** Next.js 16 (App Router, TypeScript strict), PostgreSQL with Prisma 7, Auth.js (credentials), Nodemailer, PostHog, Tailwind CSS + shadcn/ui, Recharts, a Railway bucket for images, deployed to Railway by GitHub Actions.
 
+**Live environments** (deployed by GitHub Actions from the matching branch):
+
+| Environment | Branch | URL                                             |
+| ----------- | ------ | ----------------------------------------------- |
+| Development | `dev`  | https://web-production-046d8a03.up.railway.app/ |
+| Test        | `test` | https://web-app-test-187f8079.up.railway.app/   |
+
 **Demo sign-in** after seeding: `superadmin@example.com` (super admin) or `sarah.admin@example.com`, `david.admin@example.com`, `maria.admin@example.com` (admins), all with the seed password (see _Seed_ below).
 
 ## Local setup
