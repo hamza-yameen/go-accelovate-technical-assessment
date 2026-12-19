@@ -4,7 +4,7 @@ export function adminInvitationEmail(data: {
   inviterName: string;
   roleLabel: string;
   token: string;
-  days: number;
+  expiresIn: string; // e.g. "2 days"
 }) {
   return renderEmail({
     subject: "You're invited to the Resource Directory admin portal",
@@ -14,6 +14,6 @@ export function adminInvitationEmail(data: {
       "Choose your name and a password to set up your account.",
     ],
     button: { label: "Accept invitation", url: appUrl(`/invite/${data.token}`) },
-    footer: `This link works once and expires in ${data.days} days. If you weren't expecting it, you can ignore this email.`,
+    footer: `This link works once and expires in ${data.expiresIn}. If you weren't expecting it, you can ignore this email.`,
   });
 }

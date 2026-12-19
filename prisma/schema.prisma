@@ -32,6 +32,7 @@ model Admin {
   invitationsSent   AdminInvitation[]
   notifications     Notification[]
   reviewedResponses SurveyResponse[]
+  auditLogs         AuditLog[]
 
   @@index([status])
 }
@@ -233,4 +234,46 @@ model AnalyticsEvent {
 
   @@index([name, createdAt])
   @@index([createdAt])
+}
+
+// ---------- Audit log ----------
+
+enum AuditAction {
+  SIGNED_IN
+  SIGNED_OUT
+  ADMIN_INVITED
+  INVITATION_ACCEPTED
+  ADMIN_UPDATED
+  ADMIN_DELETED
+  SURVEY_CREATED
+  SURVEY_UPDATED
+  SURVEY_PUBLISHED
+  SURVEY_UNPUBLISHED
+  SURVEY_DUPLICATED
+  SURVEY_DELETED
+  RESPONSE_APPROVED
+  RESPONSE_REJECTED
+  RESOURCE_UPDATED
+  RESOURCE_ACTIVATED
+  RESOURCE_INACTIVATED
+  RESOURCE_DELETED
+}
+
+// One row per admin action. The admin's name and email are copied in, so the log still
+// says who did it after that admin is deleted (adminId then becomes null).
+model AuditLog {
+  id         String      @id @default(cuid())
+  adminId    String?
+  admin      Admin?      @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  adminName  String
+  adminEmail String
+  action     AuditAction
+  summary    String // human-readable, e.g. Approved response "Dupont Circle Primary Care"
+  targetType String? // survey, response, resource, admin
+  targetId   String?
+  createdAt  DateTime    @default(now())
+
+  @@index([createdAt])
+  @@index([adminId, createdAt])
+  @@index([action, createdAt])
 }

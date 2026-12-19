@@ -49,7 +49,17 @@ export function blockedChange(
   return null;
 }
 
-export const INVITE_DAYS = 7;
+// How long an invitation link works, from INVITE_EXPIRY_HOURS (1 hour to 30 days, default 48).
+export function inviteExpiryHours(value = process.env.INVITE_EXPIRY_HOURS) {
+  const hours = Number(value);
+  return Number.isInteger(hours) && hours >= 1 && hours <= 720 ? hours : 48;
+}
+
+// "48 hours" reads oddly in emails, so whole days are shown as days: 48 -> "2 days".
+export function expiryLabel(hours: number) {
+  const [count, unit] = hours % 24 === 0 ? [hours / 24, "day"] : [hours, "hour"];
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
 
 export function inviteState(invite: { usedAt: Date | null; expiresAt: Date } | null, now: Date) {
   if (!invite) return "invalid";

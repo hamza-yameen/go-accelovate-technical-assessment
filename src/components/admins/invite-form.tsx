@@ -49,7 +49,7 @@ export function InviteForm() {
         </Button>
       </div>
       <p role="status" className="text-sm">
-        {state.ok && "Invitation sent. The link works once and expires in 7 days."}
+        {state.ok && `Invitation sent. The link works once and expires in ${state.expiresIn}.`}
       </p>
       {state.error && (
         <p role="alert" className="text-sm text-destructive">

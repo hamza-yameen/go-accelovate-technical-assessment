@@ -149,6 +149,14 @@ d = 2 · R · asin(√a)
 
 with angles in radians. It is accurate to about 0.5% (the Earth is not a perfect sphere), which is plenty for "nearest clinic". It runs on the server (`distanceMiles` in `src/lib/directory.ts`), before paging, so sorting by distance covers every result, not just one page. Resources without coordinates sort last.
 
+**Audit log** (`/admin/logs`, super admins only, permission `viewAuditLog`).
+
+- Every admin action writes one `AuditLog` row through `logAction()` (`src/server/audit/log.ts`): sign-in and sign-out (Auth.js events), inviting, updating and deleting admins, accepting an invitation, creating, editing, publishing, unpublishing, duplicating and deleting surveys, approving and rejecting responses, and editing, activating, inactivating and deleting resources.
+- Each row stores who (admin id plus a copy of their name and email, so the entry still says who it was after that admin is deleted), the action (`AuditAction` enum), a readable summary such as `Updated Jack (jack@…): role Admin → Super admin`, the target type and id, and the time.
+- The row is written after the change succeeds. If writing the log fails, the error is logged on the server, but the change the admin made is not reported as failed.
+- The page lists entries from newest to oldest, 20 per page, with filters for action and admin, applied on the server and kept in the URL. Indexes on `createdAt`, `(adminId, createdAt)` and `(action, createdAt)` keep this fast.
+- `shortcut:` nothing is ever pruned. Add a retention job (for example, delete rows older than a year) if the table grows large.
+
 **Analytics and dashboard** (`/admin/dashboard`, every admin).
 
 - **PostHog on the public site.** `PostHogInit` (`src/components/analytics/posthog-init.tsx`) sits in the public layout only, so admin pages aren't tracked. It starts `posthog-js` with the public project key (`NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`) and records a page view on every navigation; PostHog groups them into sessions itself. Without a key it does nothing.
@@ -162,7 +170,7 @@ with angles in radians. It is accurate to about 0.5% (the Earth is not a perfect
 
 **Admins and invitations** (`/admin/admins`, super admins only; `src/server/admins/actions.ts`).
 
-- **Invite:** enter an email and role. The server creates a random 32-byte token, stores only its SHA-256 hash with the role, a 7-day expiry and who invited, and emails the link `/invite/<token>`. Email lives in `src/server/email/`: `mailer.ts` is the Nodemailer transport (`sendEmail`), `templates/` builds each email's subject, HTML and plain text from one shared layout (user-supplied names are HTML-escaped), and `emails.ts` has one send function per email (`sendAdminInvitation`, `sendAdminJoined`) that the actions call. If the email can't be sent, the invitation is deleted again and the admin sees an error. Without `SMTP_HOST`, emails are printed to the server log instead.
+- **Invite:** enter an email and role. The server creates a random 32-byte token, stores only its SHA-256 hash with the role, an expiry (`INVITE_EXPIRY_HOURS`, default 48 hours) and who invited, and emails the link `/invite/<token>`. Email lives in `src/server/email/`: `mailer.ts` is the Nodemailer transport (`sendEmail`), `templates/` builds each email's subject, HTML and plain text from one shared layout (user-supplied names are HTML-escaped), and `emails.ts` has one send function per email (`sendAdminInvitation`, `sendAdminJoined`) that the actions call. If the email can't be sent, the invitation is deleted again and the admin sees an error. Without `SMTP_HOST`, emails are printed to the server log instead.
 - **Accept** (`/invite/<token>`, public): the page says whether the link is valid, expired, already used or unknown. The invitee picks a name and a password (at least 8 characters, hashed with Argon2id). In one transaction the invitation is marked used (only if it is still unused and unexpired, so a link works once), the admin is created, and every other active admin gets an in-app notification. They are also emailed; a failed email doesn't undo the new account.
 - **Edit** name, role and status at `/admin/admins/<id>`. A disabled admin is signed out on their next request.
 - **Delete** asks for confirmation. Responses the admin reviewed keep their review without the reviewer's name, and invitations they sent keep `invitedById` empty.
@@ -255,7 +263,7 @@ src/
   proxy.ts                fast redirect for /admin (real auth checks live in server code)
   app/                    (public)/, (auth)/, admin/(protected)/, api/, offline/
   components/             ui/ (shadcn), common/ (data table, pagination, confirm dialog, empty/loading/error states), layout/ (admin shell, notification bell), auth/, directory/, survey-form/, survey-builder/, charts/
-  server/                 db/, auth/, surveys/ (builder and submit actions), storage/ (S3 bucket client and image uploads), security/ (rate limit), services/, repositories/, email/, geocoding/, analytics/
+  server/                 db/, auth/, audit/ (admin action log), surveys/ (builder and submit actions), storage/ (S3 bucket client and image uploads), security/ (rate limit), services/, repositories/, email/, geocoding/, analytics/
   validators/             Zod schemas shared by client and server
   config/                 roles.ts: permissions per role; field-types.ts: field types and display roles
   hooks/ lib/ types/

@@ -6,6 +6,13 @@ function apiHost() {
   return host.replace(".i.posthog.com", ".posthog.com").replace(/\/$/, "");
 }
 
+// Misconfiguration doesn't change between requests, so say it once, not on every dashboard load.
+let warned = false;
+function warnOnce(message: string) {
+  if (!warned) console.warn(message);
+  warned = true;
+}
+
 const sqlTime = (date: Date) =>
   `toDateTime('${date.toISOString().slice(0, 19).replace("T", " ")}')`;
 
@@ -14,9 +21,7 @@ export async function countSessions(range: DateRange): Promise<number | null> {
   const project = process.env.POSTHOG_PROJECT_ID;
   if (!key || !project) return null;
   if (key.startsWith("phc_")) {
-    console.error(
-      "POSTHOG_PERSONAL_API_KEY is a project key (phc_). Use a personal API key (phx_).",
-    );
+    warnOnce("POSTHOG_PERSONAL_API_KEY is a project key (phc_). Use a personal API key (phx_).");
     return null;
   }
 
@@ -44,7 +49,8 @@ export async function countSessions(range: DateRange): Promise<number | null> {
     const count = Number(data.results?.[0]?.[0]);
     return Number.isFinite(count) ? count : null;
   } catch (error) {
-    console.error("PostHog sessions query failed:", error);
+    // The dashboard already shows "unavailable"; a warning is enough here.
+    console.warn("PostHog sessions query failed:", error instanceof Error ? error.message : error);
     return null;
   }
 }

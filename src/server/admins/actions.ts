@@ -3,7 +3,8 @@
 import { hash } from "@node-rs/argon2";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { ROLE_LABELS } from "@/config/roles";
+import { ROLE_LABELS, STATUS_LABELS } from "@/config/roles";
+import { logAction } from "@/server/audit/log";
 import { requireAdmin } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma-client";
 import { sendAdminInvitation, sendAdminJoined } from "@/server/email/emails";
@@ -12,7 +13,8 @@ import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import {
   acceptInviteSchema,
   blockedChange,
-  INVITE_DAYS,
+  expiryLabel,
+  inviteExpiryHours,
   inviteSchema,
   inviteState,
   updateAdminSchema,
@@ -21,6 +23,7 @@ import { findInvitation, hashToken, newToken } from "./invitations";
 
 export type FormState = {
   ok?: boolean;
+  expiresIn?: string;
   error?: string;
   fieldErrors?: Record<string, string>;
   values?: Record<string, string>;
@@ -46,13 +49,14 @@ export async function inviteAdmin(_prev: FormState, formData: FormData): Promise
     return { fieldErrors: { email: "This person is already an admin." }, values };
   }
 
+  const hours = inviteExpiryHours();
   const token = newToken();
   const invite = await prisma.adminInvitation.create({
     data: {
       email,
       role,
       tokenHash: hashToken(token),
-      expiresAt: new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000),
+      expiresAt: new Date(Date.now() + hours * 60 * 60 * 1000),
       invitedById: admin.id,
     },
   });
@@ -62,7 +66,7 @@ export async function inviteAdmin(_prev: FormState, formData: FormData): Promise
       inviterName: admin.name,
       roleLabel: ROLE_LABELS[role],
       token,
-      days: INVITE_DAYS,
+      expiresIn: expiryLabel(hours),
     });
   } catch (error) {
     // Nobody can use an invitation that was never delivered, so don't keep it.
@@ -71,7 +75,8 @@ export async function inviteAdmin(_prev: FormState, formData: FormData): Promise
     return { error: "We couldn't send the email. Check the SMTP settings and try again.", values };
   }
 
-  return { ok: true };
+  await logAction(admin, "ADMIN_INVITED", `Invited ${email} as ${ROLE_LABELS[role]}`);
+  return { ok: true, expiresIn: expiryLabel(hours) };
 }
 
 export async function updateAdmin(
@@ -100,6 +105,22 @@ export async function updateAdmin(
   });
   if (count === 0) return { ...CHANGED, values };
 
+  const changes = [
+    target.name !== parsed.data.name && `name "${target.name}" → "${parsed.data.name}"`,
+    target.role !== parsed.data.role &&
+      `role ${ROLE_LABELS[target.role]} → ${ROLE_LABELS[parsed.data.role]}`,
+    target.status !== parsed.data.status &&
+      `status ${STATUS_LABELS[target.status]} → ${STATUS_LABELS[parsed.data.status]}`,
+  ].filter(Boolean);
+  if (changes.length) {
+    await logAction(
+      admin,
+      "ADMIN_UPDATED",
+      `Updated ${target.name} (${target.email}): ${changes.join(", ")}`,
+      { type: "admin", id: target.id },
+    );
+  }
+
   revalidatePath("/admin", "layout");
   return { ok: true, values };
 }
@@ -114,6 +135,10 @@ export async function deleteAdmin(id: string): Promise<{ error?: string }> {
   const { count } = await prisma.admin.deleteMany({ where: { id: target.id, role: target.role } });
   if (count === 0) return CHANGED;
 
+  await logAction(admin, "ADMIN_DELETED", `Deleted ${target.name} (${target.email})`, {
+    type: "admin",
+    id: target.id,
+  });
   revalidatePath("/admin", "layout");
   return {};
 }
@@ -154,8 +179,9 @@ export async function acceptInvitation(
   const message = `${name} (${invite.email}) accepted the invitation and joined as ${ROLE_LABELS[invite.role]}.`;
 
   let others: { email: string }[];
+  let joined: { id: string; name: string; email: string };
   try {
-    others = await prisma.$transaction(async (tx) => {
+    [joined, others] = await prisma.$transaction(async (tx) => {
       // Marks the invite used only if it still is unused and unexpired, so it works once.
       const { count } = await tx.adminInvitation.updateMany({
         where: { id: invite.id, usedAt: null, expiresAt: { gt: now } },
@@ -166,11 +192,12 @@ export async function acceptInvitation(
       const created = await tx.admin.create({
         data: { email: invite.email, name, passwordHash, role: invite.role },
       });
-      return notifyAdmins(tx, {
+      const recipients = await notifyAdmins(tx, {
         type: "INVITATION_ACCEPTED",
         message,
         exceptAdminId: created.id,
       });
+      return [created, recipients] as const;
     });
   } catch (error) {
     if (error instanceof InviteTakenError) return { error: INVITE_ERRORS.used, values };
@@ -180,6 +207,10 @@ export async function acceptInvitation(
     throw error;
   }
 
+  await logAction(joined, "INVITATION_ACCEPTED", `Joined as ${ROLE_LABELS[invite.role]}`, {
+    type: "admin",
+    id: joined.id,
+  });
   emailAdmins(others, (to) =>
     sendAdminJoined(to, { name, email: invite.email, roleLabel: ROLE_LABELS[invite.role] }),
   );

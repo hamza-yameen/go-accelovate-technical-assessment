@@ -8,11 +8,11 @@ describe("email templates", () => {
       inviterName: "Ada",
       roleLabel: "Admin",
       token: "tok123",
-      days: 7,
+      expiresIn: "2 days",
     });
     expect(email.text).toContain("http://localhost:3000/invite/tok123");
     expect(email.html).toContain('href="http://localhost:3000/invite/tok123"');
-    expect(email.text).toContain("expires in 7 days");
+    expect(email.text).toContain("expires in 2 days");
   });
 
   it("escapes names so they can't add HTML", () => {

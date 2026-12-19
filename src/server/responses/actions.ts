@@ -1,11 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { logAction } from "@/server/audit/log";
 import { requireAdmin } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma-client";
 import { geocode } from "@/server/geocoding/geocode";
 import { invalidateResources } from "@/server/resources/cache";
-import { buildResourceFields, categoryLinks } from "@/server/services/resource-display";
+import {
+  buildResourceFields,
+  categoryLinks,
+  responseTitle,
+} from "@/server/services/resource-display";
 import type { Answers, CardMapping, SnapshotField } from "@/types/survey";
 
 type Result = { error?: string; resourceId?: string; located?: boolean };
@@ -38,7 +43,6 @@ export async function approveResponse(id: string, note?: string): Promise<Result
   );
 
   const location = displayData.address ? await geocode(displayData.address) : null;
-  console.log("location : ", location);
 
   try {
     const resource = await prisma.$transaction(async (tx) => {
@@ -67,6 +71,10 @@ export async function approveResponse(id: string, note?: string): Promise<Result
     });
     if (!resource) return ALREADY_REVIEWED;
 
+    await logAction(admin, "RESPONSE_APPROVED", `Approved response "${name}"`, {
+      type: "response",
+      id: response.id,
+    });
     refresh();
     invalidateResources();
     return { resourceId: resource.id, located: Boolean(location) };
@@ -91,6 +99,25 @@ export async function rejectResponse(id: string, note?: string): Promise<Result>
   });
   if (count === 0) return ALREADY_REVIEWED;
 
+  const response = await prisma.surveyResponse.findUnique({
+    where: { id: String(id) },
+    select: {
+      answers: true,
+      version: { select: { fields: true } },
+      survey: { select: { cardMapping: true } },
+    },
+  });
+  const title = response
+    ? responseTitle(
+        response.version.fields as SnapshotField[],
+        response.answers as Answers,
+        (response.survey.cardMapping ?? {}) as CardMapping,
+      )
+    : String(id);
+  await logAction(admin, "RESPONSE_REJECTED", `Rejected response "${title}"`, {
+    type: "response",
+    id: String(id),
+  });
   refresh();
   return {};
 }
