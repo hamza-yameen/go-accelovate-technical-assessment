@@ -87,7 +87,7 @@ export function AdminShell({
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8"
+          className="mx-auto w-full max-w-7xl flex-1 px-[clamp(1rem,4vw,2rem)] py-[clamp(1rem,3vw,1.5rem)] outline-none"
         >
           {children}
         </main>

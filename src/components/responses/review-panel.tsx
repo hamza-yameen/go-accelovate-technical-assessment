@@ -57,7 +57,10 @@ export function ReviewPanel({
                 {NO_LOCATION}
               </p>
             )}
-            <Link href="/admin/resources" className="font-medium underline underline-offset-4">
+            <Link
+              href="/admin/resources"
+              className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+            >
               View in Resources
             </Link>
           </>
@@ -90,12 +93,12 @@ export function ReviewPanel({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button className="min-h-11 flex-1 md:min-h-9" disabled={pending} onClick={approve}>
+        <Button className="min-h-11 flex-1" disabled={pending} onClick={approve}>
           {pending ? "Working…" : "Approve"}
         </Button>
         <ConfirmDialog
           trigger={
-            <Button variant="outline" className="min-h-11 flex-1 md:min-h-9" disabled={pending}>
+            <Button variant="outline" className="min-h-11 flex-1" disabled={pending}>
               Reject
             </Button>
           }

@@ -10,7 +10,6 @@
     "postinstall": "prisma generate",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "db:up": "docker compose up -d db",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
@@ -19,7 +18,10 @@
     "prepare": "husky || true",
     "db:reset": "prisma migrate reset && prisma db seed",
     "db:setup": "prisma migrate deploy && prisma db seed",
-    "db:rebuild-resources": "tsx prisma/rebuild-resources.ts"
+    "db:rebuild-resources": "tsx prisma/rebuild-resources.ts",
+    "db:generate": "prisma generate",
+    "db:status": "prisma migrate status",
+    "db:studio": "prisma studio"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",

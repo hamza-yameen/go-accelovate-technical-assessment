@@ -84,7 +84,7 @@ Enforced by ESLint as errors, so CI fails on any of them:
 
 Every other role holds one field. Section headings and the terms field can't have a role. The server rejects a draft that breaks these rules.
 
-**Seed.** `npm run db:setup` runs on an empty database. It creates the admin from `SEED_ADMIN_*` (Argon2id hash), the 5 categories, the Appendix A survey (published as version 1, with 7 section headings and 28 answer fields; item 28's terms text lives in `Survey.termsText`), 12 approved sample resources with coordinates filled in, and 2 pending responses to try the approval flow. All data is fictional. Every write is an upsert that never overwrites, so re-seeding is safe and keeps admin edits.
+**Seed.** `npm run db:setup` runs on an empty database. It creates one super admin and three admins from `prisma/seed/data/admins.ts` (password `Admin@12345`, stored as an Argon2id hash), the 5 categories, the Appendix A survey (published as version 1, with 7 section headings and 28 answer fields; item 28's terms text lives in `Survey.termsText`), 12 approved sample resources with coordinates filled in, and 2 pending responses to try the approval flow. All data is fictional. Every write is an upsert that never overwrites, so re-seeding is safe and keeps admin edits.
 
 **Field types.** The `FieldType` enum matches brief 4.6. `SECTION_HEADING` fields group the form and the "Read more" view into the Appendix A sections. `TERMS` shows `Survey.termsText` and stores the required "I agree" checkbox.
 
@@ -184,6 +184,45 @@ Admins sign in at `/admin/login` with email and password. Passwords are hashed w
 **Roles and permissions.** `src/config/roles.ts` maps each permission to the roles that hold it. Code checks permissions, never role names. `SUPER_ADMIN` has every permission; `ADMIN` has every permission except `manageAdmins`. The sidebar hides links the admin can't use, and the page itself answers with the forbidden page (`forbidden()`, enabled by `experimental.authInterrupts`).
 
 Verified against a production build: anonymous requests to every admin page redirect to login; `GET`/`POST /api/admin/me` return 401 both with no cookie and with a forged cookie that gets past the proxy; a disabled admin can't sign in, and an admin disabled mid-session gets 401 on the next request.
+
+## Security
+
+Checked item by item, and tested over HTTP against the running app (results in brackets).
+
+- **Hashed passwords.** Admin passwords are hashed with Argon2id (`@node-rs/argon2`) at seed time and when an invite is accepted; plain passwords are never stored or logged. Invite tokens are 32 random bytes and only their SHA-256 hash is stored, so a database leak gives no usable links.
+- **CSRF-safe auth.** Sign-in goes through Auth.js, which requires its CSRF token on every POST (a sign-in without it is refused with `MissingCSRF`). The session is a signed JWT in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` over HTTPS), so other sites can't read it or send it with cross-site POSTs. Every admin change is a server action, and Next.js refuses server actions whose `Origin` doesn't match the host (a valid session plus `Origin: https://evil.example` got "Invalid Server Actions request"). After login, the redirect target must start with `/admin/`, so the login page can't be used as an open redirect.
+- **Server-side authorization on every admin route.** See _Authentication and access control_ above: each of the 10 admin pages, every admin server action and `/api/admin/*` calls `requireAdmin(permission)` / `withAdminApi`, which loads the admin from the database on every request. (Server action with a forged session cookie: redirected to login before it ran; `/api/admin/me` with no or forged cookie: 401.)
+- **Input validation everywhere.** Every form, server action, API body and query string is parsed with Zod schemas in `src/validators/` on the server; the browser uses the same schemas only for quick feedback. Survey answers are checked against the field definitions of the survey version they belong to. IDs from the URL go to Prisma as plain values, there is no raw SQL with user input, and React escapes all output (no `dangerouslySetInnerHTML`); emails escape every value they include.
+- **Safe uploads.** At most 2 MB; the type is read from the file's first bytes (PNG, JPG or WEBP only), not from its name or the browser's claim, so SVG and renamed HTML are refused. Files get random UUID names, live in a private bucket and are served by our own route with the detected `Content-Type` and `X-Content-Type-Options: nosniff`. Image names are checked against a strict pattern before any bucket call, so path tricks return 404. An image a submitted response uses can't be deleted through the public API. (HTML renamed to `.png`: 400. SVG: 400. `../` paths: 404.)
+- **Rate limits on public endpoints** (per IP, `src/server/security/rate-limit.ts`):
+
+  | Endpoint                                  | Limit                                         |
+  | ----------------------------------------- | --------------------------------------------- |
+  | Admin sign-in (form and Auth.js endpoint) | 10 per 15 min per IP, 20 per 15 min per email |
+  | Accept invitation                         | 10 per 15 min                                 |
+  | Survey submit                             | 10 per 10 min, plus a honeypot field          |
+  | Image upload and remove                   | 20 per 10 min                                 |
+  | Category events (`POST /api/events`)      | 60 per min                                    |
+  | Public resources API (list and details)   | 60 per min                                    |
+  | Image files (`/api/files`)                | 300 per min                                   |
+
+  Sign-in is limited before the slow password check, and the per-email limit is loose enough that one IP can't lock a real admin out. (12 wrong passwords: the 11th and 12th were refused as rate limited. 62 API calls in a minute: the last 2 got 429.) The limiter is in memory, which is fine for one Railway instance; see its `shortcut:` note.
+
+- **No secrets in the repo.** `.env*` is gitignored except `.env.example`, which holds placeholders only; Git history was scanned for keys and has none. CI and Railway read secrets from GitHub secrets and Railway variables. Only `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` reach the browser (PostHog's public project key, meant to be public); the PostHog personal key, S3 keys, SMTP password, database URL and `AUTH_SECRET` are read only in server code.
+
+## Responsive design
+
+Tested widths: **300, 360, 768, 1024, 1440, 1920 and 3000px**, plus 512 and 720px (1024 and 1440px at 200% zoom) and phone landscape (740×360, 844×390).
+
+Every public and admin page (home in card and list view, survey list and form, login, invite, dashboard, survey builder, responses, resource edit, admins) was loaded at each width in headless Chrome, checking three things: the page is never wider than the window, every button, link and form control is at least 44px tall, and the layout looks right in screenshots. The Read more drawer and the admin menu drawer were also opened at 300px and in landscape. Result: no horizontal page scroll at any width.
+
+- **No horizontal scroll.** Wide tables scroll inside their own bordered container (`DataTable`), long text wraps (`break-words`, `min-w-0`), and the public header wraps its links onto a second row on very small phones.
+- **Centred container.** Public and admin content sits in `mx-auto max-w-7xl` (80rem), so on a 3000px screen it stays centred and readable.
+- **Touch targets.** Buttons, inputs and selects in `src/components/ui` are 44px (`h-11`) at every width, since tablets and touch laptops are wide too. Switches, checkboxes and radios keep their look but get an invisible 44px hit area (`after:` inset). Text links that act as controls (table titles, back links, phone and website on cards) are `min-h-11`.
+- **Mobile first, relative units, fluid spacing and type.** Styles start from the phone layout and add `sm:`/`md:`/`lg:` steps. Sizes are in rem through Tailwind. Page side padding is `clamp(1rem, 4vw, 2rem)`, and page titles scale smoothly with `clamp()`, so there are no sudden jumps between breakpoints.
+- **Card grid:** 1 column on phones, 2 from 640px, 3 from 1024px, 4 from 1536px. The list view is one column at every width.
+- **Portrait, landscape and 200% zoom:** drawers and dialogs scroll inside themselves when the screen is short, and zooming to 200% only makes the window narrower, which the widths above already cover.
+- The admin sidebar becomes a menu drawer below 1024px, and the dashboard chart resizes to its container.
 
 ## Branches and CI/CD
 

@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { deleteResource, setResourceActive } from "@/server/resources/actions";
 
-const SIZE = "min-h-11 md:min-h-8";
+const SIZE = "min-h-11";
 
 export function ResourceRowActions({
   id,

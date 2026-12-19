@@ -18,7 +18,7 @@ export function DashboardFilters({ filters, years }: { filters: Filters; years: 
           id="year"
           name="year"
           defaultValue={filters.year ?? ""}
-          className="w-full [&_select]:h-11 md:[&_select]:h-9"
+          className="w-full [&_select]:h-11"
         >
           <NativeSelectOption value="">Any year</NativeSelectOption>
           {years.map((y) => (
@@ -34,7 +34,7 @@ export function DashboardFilters({ filters, years }: { filters: Filters; years: 
           id="month"
           name="month"
           defaultValue={filters.month ?? ""}
-          className="w-full [&_select]:h-11 md:[&_select]:h-9"
+          className="w-full [&_select]:h-11"
         >
           <NativeSelectOption value="">Any month</NativeSelectOption>
           {MONTHS.map((m, i) => (
@@ -46,43 +46,25 @@ export function DashboardFilters({ filters, years }: { filters: Filters; years: 
       </div>
       <div className="space-y-2">
         <Label htmlFor="date">Date</Label>
-        <Input
-          id="date"
-          name="date"
-          type="date"
-          defaultValue={filters.date}
-          className="min-h-11 md:min-h-9"
-        />
+        <Input id="date" name="date" type="date" defaultValue={filters.date} className="min-h-11" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="from">From</Label>
-        <Input
-          id="from"
-          name="from"
-          type="date"
-          defaultValue={filters.from}
-          className="min-h-11 md:min-h-9"
-        />
+        <Input id="from" name="from" type="date" defaultValue={filters.from} className="min-h-11" />
       </div>
       <div className="space-y-2">
         <Label htmlFor="to">To</Label>
-        <Input
-          id="to"
-          name="to"
-          type="date"
-          defaultValue={filters.to}
-          className="min-h-11 md:min-h-9"
-        />
+        <Input id="to" name="to" type="date" defaultValue={filters.to} className="min-h-11" />
       </div>
       <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-1">
-        <Button type="submit" className="min-h-11 flex-1 md:min-h-9">
+        <Button type="submit" className="min-h-11 flex-1">
           Apply
         </Button>
         <Link
           href="/admin/dashboard"
           className={buttonVariants({
             variant: "outline",
-            className: "min-h-11 flex-1 md:min-h-9",
+            className: "min-h-11 flex-1",
           })}
         >
           Clear

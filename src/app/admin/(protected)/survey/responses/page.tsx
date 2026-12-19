@@ -86,14 +86,7 @@ async function Responses({
       <form className="flex flex-wrap items-end gap-3" role="search">
         <div className="min-w-0 flex-1 space-y-2 sm:max-w-sm">
           <Label htmlFor="q">Search answers</Label>
-          <Input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={q}
-            placeholder="Name, city, phone…"
-            className="h-11 md:h-9"
-          />
+          <Input id="q" name="q" type="search" defaultValue={q} placeholder="Name, city, phone…" />
         </div>
         <div className="space-y-2">
           <Label htmlFor="status">Status</Label>
@@ -104,7 +97,7 @@ async function Responses({
             <NativeSelectOption value="REJECTED">Rejected</NativeSelectOption>
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline" className="min-h-11 md:min-h-9">
+        <Button type="submit" variant="outline" className="min-h-11">
           Apply
         </Button>
       </form>
@@ -129,10 +122,10 @@ async function Responses({
             header: "Response",
             className: "min-w-48",
             cell: (r) => (
-              <div className="space-y-1">
+              <div>
                 <Link
                   href={`/admin/survey/responses/${r.id}`}
-                  className="font-medium hover:underline"
+                  className="inline-flex min-h-11 items-center font-medium hover:underline"
                 >
                   {responseTitle(
                     r.version.fields as FormField[],

@@ -7,7 +7,7 @@ export default function AdminError({ retry }: { error: unknown; retry: () => voi
   return (
     <ErrorState
       action={
-        <Button onClick={() => retry()} className="min-h-11 md:min-h-8">
+        <Button onClick={() => retry()} className="min-h-11">
           Try again
         </Button>
       }

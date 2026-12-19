@@ -27,7 +27,6 @@ export function InviteForm() {
             defaultValue={state.values?.email}
             aria-invalid={emailError ? true : undefined}
             aria-describedby={emailError ? "invite-email-error" : undefined}
-            className="h-11 md:h-9"
           />
           {emailError && (
             <p id="invite-email-error" className="text-sm text-destructive">
@@ -45,7 +44,7 @@ export function InviteForm() {
             ))}
           </NativeSelect>
         </div>
-        <Button type="submit" className="min-h-11 self-end md:min-h-9" disabled={pending}>
+        <Button type="submit" className="min-h-11 self-end" disabled={pending}>
           {pending ? "Sending…" : "Send invitation"}
         </Button>
       </div>

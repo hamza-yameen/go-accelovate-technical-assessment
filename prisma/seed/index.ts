@@ -6,18 +6,13 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client";
 import { buildResourceFields } from "../../src/server/services/resource-display";
 import type { Answers } from "../../src/types/survey";
+import { SEED_PASSWORD, seedAdmins } from "./data/admins";
 import { sampleResponses } from "./data/resources";
 import { CATEGORY_NAMES, cardMapping, survey, surveyFields } from "./data/survey";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set. See .env.example.`);
-  return value;
-}
 
 // Catches typos in sample data: every chosen option must exist on its field.
 function assertAnswersMatchFields(id: string, answers: Answers) {
@@ -33,17 +28,20 @@ function assertAnswersMatchFields(id: string, answers: Answers) {
   }
 }
 
-async function seedAdmin() {
-  const email = requireEnv("SEED_ADMIN_EMAIL").toLowerCase();
-  return prisma.admin.upsert({
-    where: { email },
-    update: {},
-    create: {
-      email,
-      name: requireEnv("SEED_ADMIN_NAME"),
-      passwordHash: await hash(requireEnv("SEED_ADMIN_PASSWORD")),
-      role: "SUPER_ADMIN",
-    },
+// One super admin and three admins, all with the same password (see data/admins.ts).
+// Returns the super admin, who is recorded as the reviewer of the approved sample responses.
+async function seedAllAdmins() {
+  const passwordHash = await hash(SEED_PASSWORD);
+  for (const admin of seedAdmins) {
+    await prisma.admin.upsert({
+      where: { email: admin.email },
+      update: {},
+      create: { ...admin, passwordHash },
+    });
+  }
+  return prisma.admin.findFirstOrThrow({
+    where: { role: "SUPER_ADMIN" },
+    orderBy: { createdAt: "asc" },
   });
 }
 
@@ -131,7 +129,7 @@ async function seedResources(adminId: string, versionId: string, categoryIds: Ma
 }
 
 async function main() {
-  const admin = await seedAdmin();
+  const admin = await seedAllAdmins();
   const categoryIds = await seedCategories();
   const version = await seedSurvey();
   await seedResources(admin.id, version.id, categoryIds);

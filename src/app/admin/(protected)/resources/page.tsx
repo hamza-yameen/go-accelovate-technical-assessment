@@ -71,7 +71,6 @@ async function Resources({ searchParams }: Pick<PageProps<"/admin/resources">, "
             type="search"
             defaultValue={q}
             placeholder="Name, category or address"
-            className="h-11 md:h-9"
           />
         </div>
         <div className="min-w-0 space-y-2">
@@ -93,7 +92,7 @@ async function Resources({ searchParams }: Pick<PageProps<"/admin/resources">, "
             <NativeSelectOption value="inactive">Inactive</NativeSelectOption>
           </NativeSelect>
         </div>
-        <Button type="submit" variant="outline" className="min-h-11 md:min-h-9">
+        <Button type="submit" variant="outline" className="min-h-11">
           Apply
         </Button>
       </form>

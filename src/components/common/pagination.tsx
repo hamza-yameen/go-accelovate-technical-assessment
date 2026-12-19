@@ -33,7 +33,7 @@ export function Pagination({
   };
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(page * pageSize, total);
-  const link = cn(buttonVariants({ variant: "outline" }), "min-h-11 min-w-11 md:min-h-9");
+  const link = cn(buttonVariants({ variant: "outline" }), "min-h-11 min-w-11");
   const disabled = cn(link, "pointer-events-none opacity-50");
 
   return (

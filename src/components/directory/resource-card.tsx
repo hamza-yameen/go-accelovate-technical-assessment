@@ -86,7 +86,7 @@ export function ResourceCard({
             {provided(item.phone) && (
               <a
                 href={`tel:${item.phone.replace(/[^\d+]/g, "")}`}
-                className="underline underline-offset-4"
+                className="inline-flex min-h-11 items-center underline underline-offset-4"
               >
                 {item.phone}
               </a>
@@ -98,7 +98,7 @@ export function ResourceCard({
                 href={website}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="break-all underline underline-offset-4"
+                className="inline-flex min-h-11 items-center break-all underline underline-offset-4"
               >
                 {website.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")}
               </a>
@@ -133,7 +133,7 @@ function Detail({
 }) {
   const Icon = icon;
   return (
-    <div className="flex min-w-0 gap-2">
+    <div className="flex min-w-0 gap-2 has-[a]:items-center">
       <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-0">
         <dt className="sr-only">{label}</dt>

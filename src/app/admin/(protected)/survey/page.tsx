@@ -45,10 +45,7 @@ async function SurveyList() {
         title="Surveys"
         description="Build the public survey. Publishing saves a frozen version that the public form shows."
         actions={
-          <Link
-            href="/admin/survey/new"
-            className={buttonVariants({ className: "min-h-11 md:min-h-8" })}
-          >
+          <Link href="/admin/survey/new" className={buttonVariants({ className: "min-h-11" })}>
             <PlusIcon aria-hidden /> New survey
           </Link>
         }
@@ -69,15 +66,18 @@ async function SurveyList() {
             header: "Title",
             className: "min-w-48",
             cell: (s) => (
-              <div className="space-y-1">
-                <Link href={`/admin/survey/${s.id}`} className="font-medium hover:underline">
+              <div>
+                <Link
+                  href={`/admin/survey/${s.id}`}
+                  className="inline-flex min-h-11 items-center font-medium hover:underline"
+                >
                   {s.title}
                 </Link>
                 {s.isPublished && (
                   <Link
                     href={`/survey/${s.id}`}
                     target="_blank"
-                    className="block text-xs text-muted-foreground hover:underline"
+                    className="flex min-h-11 items-center text-xs text-muted-foreground hover:underline"
                   >
                     Open public form
                   </Link>

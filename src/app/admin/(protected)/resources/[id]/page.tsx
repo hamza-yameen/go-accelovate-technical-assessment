@@ -48,16 +48,18 @@ async function EditResource({ params }: Pick<PageProps<"/admin/resources/[id]">,
       <div className="space-y-2">
         <Link
           href="/admin/resources"
-          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline md:min-h-0"
+          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline"
         >
           <ArrowLeftIcon className="size-4" aria-hidden /> All resources
         </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-balance">Edit {resource.name}</h1>
+        <h1 className="text-[clamp(1.375rem,1.1rem+1vw,1.875rem)] font-semibold tracking-tight text-balance">
+          Edit {resource.name}
+        </h1>
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           {resource.isActive ? <Badge>Active</Badge> : <Badge variant="outline">Inactive</Badge>}
           <Link
             href={`/admin/survey/responses/${response.id}`}
-            className="underline underline-offset-4"
+            className="inline-flex min-h-11 items-center underline underline-offset-4"
           >
             Original response
           </Link>

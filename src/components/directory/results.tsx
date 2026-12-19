@@ -45,7 +45,7 @@ export function Results({
               variant="ghost"
               aria-pressed={view === v}
               onClick={() => chooseView(v)}
-              className={cn("min-h-11 md:min-h-8", view === v && "bg-background shadow-sm")}
+              className={cn("min-h-11", view === v && "bg-background shadow-sm")}
             >
               {v === "grid" ? <LayoutGridIcon aria-hidden /> : <ListIcon aria-hidden />}
               {v === "grid" ? "Cards" : "List"}

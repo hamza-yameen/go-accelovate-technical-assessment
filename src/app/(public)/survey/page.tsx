@@ -11,9 +11,11 @@ export const metadata = { title: "Surveys · Resource Directory" };
 
 export default function SurveysPage() {
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-[clamp(1rem,4vw,2rem)] py-[clamp(1.5rem,4vw,2.5rem)]">
       <div className="max-w-2xl space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">Surveys</h1>
+        <h1 className="text-[clamp(1.625rem,1.2rem+1.8vw,2.5rem)] font-semibold tracking-tight text-balance">
+          Surveys
+        </h1>
         <p className="text-muted-foreground">
           Run a practice or service? Fill in a survey to be listed in the directory. Our team
           reviews every submission before it appears.

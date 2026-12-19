@@ -84,7 +84,7 @@ export function ImageUpload({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 md:min-h-9"
+            className="min-h-11"
             onClick={remove}
             disabled={busy !== null}
           >

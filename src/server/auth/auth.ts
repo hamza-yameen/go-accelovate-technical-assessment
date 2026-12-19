@@ -1,11 +1,17 @@
 import "server-only";
 import { hash, verify } from "@node-rs/argon2";
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/server/db/prisma-client";
+import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import { loginSchema } from "@/validators/auth";
 
 const dummyHash = hash("dummy-password");
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
+
+export class TooManyAttempts extends CredentialsSignin {
+  code = "rate_limited";
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   trustHost: true,
@@ -14,10 +20,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Credentials({
       credentials: { email: {}, password: {} },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
         const { email, password } = parsed.data;
+
+        // Covers both the login form and Auth.js's own sign-in endpoint. The per-email limit
+        // stops slow guessing from many IPs; it's loose enough that one IP can't lock an admin out.
+        const ipAllowed = rateLimit(`login-ip:${clientIp(request.headers)}`, 10, FIFTEEN_MINUTES);
+        const emailAllowed = rateLimit(`login-email:${email}`, 20, FIFTEEN_MINUTES);
+        if (!ipAllowed || !emailAllowed) throw new TooManyAttempts();
 
         const admin = await prisma.admin.findUnique({ where: { email } });
         const passwordHash = admin ? admin.passwordHash : await dummyHash;

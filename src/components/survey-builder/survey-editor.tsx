@@ -60,7 +60,7 @@ export type Draft = {
   fields: EditorField[];
 };
 
-const BUTTON = "min-h-11 md:min-h-8";
+const BUTTON = "min-h-11";
 
 // "Opening Hours!" -> "openingHours"
 function keyFromLabel(label: string) {
@@ -286,11 +286,11 @@ export function SurveyEditor({
         <div className="min-w-0 space-y-2">
           <Link
             href="/admin/survey"
-            className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline md:min-h-0"
+            className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:underline"
           >
             <ArrowLeftIcon className="size-4" aria-hidden /> All surveys
           </Link>
-          <h1 className="text-2xl font-semibold tracking-tight text-balance">
+          <h1 className="text-[clamp(1.375rem,1.1rem+1vw,1.875rem)] font-semibold tracking-tight text-balance">
             {id ? "Edit survey" : "New survey"}
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -322,7 +322,7 @@ export function SurveyEditor({
             <Link
               href={`/survey/${id}`}
               target="_blank"
-              className={buttonVariants({ variant: "ghost", className: "min-h-11 md:min-h-8" })}
+              className={buttonVariants({ variant: "ghost", className: "min-h-11" })}
             >
               Open public form
             </Link>
@@ -541,7 +541,7 @@ export function SurveyEditor({
                   ))}
                 </NativeSelect>
               </div>
-              <Button className="min-h-11 md:min-h-9" onClick={addField}>
+              <Button className="min-h-11" onClick={addField}>
                 <PlusIcon aria-hidden /> Add field
               </Button>
             </div>
@@ -597,7 +597,7 @@ function TextField({
           onChange(e.target.value)
         }
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className={multiline ? undefined : "h-11 md:h-9"}
+        className={multiline ? undefined : "h-11"}
       />
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">

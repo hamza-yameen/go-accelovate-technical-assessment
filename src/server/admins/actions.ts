@@ -2,11 +2,13 @@
 
 import { hash } from "@node-rs/argon2";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { ROLE_LABELS } from "@/config/roles";
 import { requireAdmin } from "@/server/auth/session";
 import { prisma } from "@/server/db/prisma-client";
 import { sendAdminInvitation, sendAdminJoined } from "@/server/email/emails";
 import { emailAdmins, notifyAdmins } from "@/server/notifications/notify";
+import { clientIp, rateLimit } from "@/server/security/rate-limit";
 import {
   acceptInviteSchema,
   blockedChange,
@@ -131,6 +133,9 @@ export async function acceptInvitation(
   formData: FormData,
 ): Promise<FormState> {
   const values = { name: String(formData.get("name") ?? "") };
+  if (!rateLimit(`invite-accept:${clientIp(await headers())}`, 10, 15 * 60 * 1000)) {
+    return { error: "Too many attempts. Please wait 15 minutes and try again.", values };
+  }
   const parsed = acceptInviteSchema.safeParse({
     name: values.name,
     password: formData.get("password"),

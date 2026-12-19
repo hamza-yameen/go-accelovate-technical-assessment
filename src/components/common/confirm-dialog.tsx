@@ -59,11 +59,11 @@ export function ConfirmDialog({
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel className="min-h-11 md:min-h-8" disabled={pending}>
+          <AlertDialogCancel className="min-h-11" disabled={pending}>
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
-            className="min-h-11 md:min-h-8"
+            className="min-h-11"
             variant={destructive ? "destructive" : "default"}
             onClick={confirm}
             disabled={pending}

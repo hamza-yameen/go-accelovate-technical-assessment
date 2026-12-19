@@ -13,12 +13,15 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         Skip to content
       </a>
       <header className="border-b bg-background">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 px-[clamp(1rem,4vw,2rem)]">
           <Link href="/" className="flex min-h-11 items-center gap-2 font-semibold">
             <BookOpenIcon className="size-6 text-primary" aria-hidden />
             Resource Directory
           </Link>
-          <nav aria-label="Main" className="flex items-center gap-1 text-sm sm:gap-4">
+          <nav
+            aria-label="Main"
+            className="-mx-2 flex flex-wrap items-center gap-x-1 text-sm sm:gap-x-4"
+          >
             <Link
               href="/"
               className="inline-flex min-h-11 items-center px-2 text-muted-foreground hover:text-foreground hover:underline"
@@ -46,7 +49,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       </div>
 
       <footer className="border-t bg-muted/40">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-7xl px-[clamp(1rem,4vw,2rem)] py-6 text-sm text-muted-foreground">
           Resource Directory. Listings come from each practice and are checked by our team before
           they appear.
         </div>

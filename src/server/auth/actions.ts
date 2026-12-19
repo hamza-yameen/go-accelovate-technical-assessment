@@ -2,7 +2,7 @@
 
 import { AuthError } from "next-auth";
 import { loginSchema } from "@/validators/auth";
-import { signIn, signOut } from "./auth";
+import { signIn, signOut, TooManyAttempts } from "./auth";
 
 export type LoginState = { error: string; email: string } | undefined;
 
@@ -22,6 +22,9 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     await signIn("credentials", { ...parsed.data, redirectTo });
   } catch (error) {
     if (!(error instanceof AuthError)) throw error;
+    if (error instanceof TooManyAttempts) {
+      return { error: "Too many sign-in attempts. Please wait 15 minutes and try again.", email };
+    }
     return { error: "Email or password is incorrect, or the account is disabled.", email };
   }
 }

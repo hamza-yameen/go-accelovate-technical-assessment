@@ -21,7 +21,7 @@ export function SurveyRowActions({ id, isPublished }: { id: string; isPublished:
       setError(result.error);
     });
 
-  const size = "min-h-11 md:min-h-8";
+  const size = "min-h-11";
 
   return (
     <div className="flex flex-wrap justify-end gap-2">

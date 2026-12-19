@@ -7,5 +7,5 @@ export function trackCategory(category: string, source: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ category }),
     keepalive: true,
-  }).catch(() => { });
+  }).catch(() => {});
 }

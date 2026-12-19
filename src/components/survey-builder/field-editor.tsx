@@ -78,7 +78,6 @@ export function FieldEditor({
           value={field.label}
           onChange={(e) => onChange({ label: e.target.value })}
           autoFocus={!field.saved}
-          className="h-11 md:h-9"
         />
         <p className="text-xs text-muted-foreground">
           Answer key: <code>{field.key}</code>
@@ -119,7 +118,6 @@ export function FieldEditor({
             id={`${id}-placeholder`}
             value={field.placeholder}
             onChange={(e) => onChange({ placeholder: e.target.value })}
-            className="h-11 md:h-9"
           />
         </div>
       )}
@@ -162,7 +160,6 @@ export function FieldEditor({
                 value={option.label}
                 onChange={(e) => setOptionLabel(index, e.target.value)}
                 aria-label={`Option ${index + 1}`}
-                className="h-11 md:h-9"
               />
               <IconButton
                 label={`Remove option ${index + 1}`}
@@ -172,7 +169,7 @@ export function FieldEditor({
               </IconButton>
             </div>
           ))}
-          <Button variant="outline" className="min-h-11 md:min-h-8" onClick={addOption}>
+          <Button variant="outline" className="min-h-11" onClick={addOption}>
             <PlusIcon aria-hidden /> Add option
           </Button>
         </fieldset>
@@ -191,7 +188,7 @@ export function FieldEditor({
                     value={field.validation.pattern ?? ""}
                     onChange={(e) => setRule("pattern", e.target.value)}
                     placeholder="^\d{5}$"
-                    className="h-11 font-mono md:h-9"
+                    className="h-11 font-mono"
                   />
                 </div>
                 <div className="space-y-2">
@@ -202,7 +199,6 @@ export function FieldEditor({
                     id={`${id}-pattern-message`}
                     value={field.validation.patternMessage ?? ""}
                     onChange={(e) => setRule("patternMessage", e.target.value)}
-                    className="h-11 md:h-9"
                   />
                 </div>
               </div>
@@ -217,7 +213,6 @@ export function FieldEditor({
                   onChange={(e) =>
                     setRule(rule, e.target.value === "" ? undefined : Number(e.target.value))
                   }
-                  className="h-11 md:h-9"
                 />
               </div>
             ),
@@ -287,7 +282,7 @@ export function IconButton({
   ...props
 }: { label: string } & Omit<React.ComponentProps<typeof Button>, "aria-label">) {
   return (
-    <Button variant="ghost" size="icon" aria-label={label} className="size-11 md:size-8" {...props}>
+    <Button variant="ghost" size="icon" aria-label={label} className="size-11" {...props}>
       {children}
     </Button>
   );

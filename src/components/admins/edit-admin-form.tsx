@@ -111,7 +111,6 @@ export function EditAdminForm({ admin, isSelf }: { admin: Admin; isSelf: boolean
               onChange={(e) => setName(e.target.value)}
               aria-invalid={nameError ? true : undefined}
               aria-describedby={nameError ? "name-error" : undefined}
-              className="h-11 md:h-9"
             />
             {nameError && (
               <p id="name-error" className="text-sm text-destructive">
@@ -121,7 +120,7 @@ export function EditAdminForm({ admin, isSelf }: { admin: Admin; isSelf: boolean
           </div>
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" value={admin.email} disabled className="h-11 md:h-9" />
+            <Input id="email" value={admin.email} disabled />
             <p className="text-sm text-muted-foreground">
               The email is how they sign in, so it can&apos;t be changed.
             </p>
@@ -212,11 +211,11 @@ export function EditAdminForm({ admin, isSelf }: { admin: Admin; isSelf: boolean
         )}
         <Link
           href="/admin/admins"
-          className={buttonVariants({ variant: "outline", className: "min-h-11 md:min-h-9" })}
+          className={buttonVariants({ variant: "outline", className: "min-h-11" })}
         >
           Back
         </Link>
-        <Button type="submit" className="min-h-11 md:min-h-9" disabled={pending || !changed}>
+        <Button type="submit" className="min-h-11" disabled={pending || !changed}>
           {pending ? "Saving…" : "Save changes"}
         </Button>
       </div>
